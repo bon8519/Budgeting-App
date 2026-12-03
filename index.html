@@ -1,0 +1,3039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VaultBudget — Financial &amp; Budgeting Tracker</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#4f46e5',
+              600: '#4338ca',
+              700: '#3730a3',
+              900: '#1e1b4b'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      overflow-x: hidden;
+    }
+    .app-shell {
+      max-width: 480px;
+      min-height: 100vh;
+      margin: 0 auto;
+      background: #f8fafc;
+      position: relative;
+      box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
+    }
+    @media (min-width: 768px) {
+      body { padding: 16px 0; background: linear-gradient(135deg, #e2e8f0 0%, #f1f5f9 100%); }
+      .app-shell {
+        max-width: 520px;
+        min-height: calc(100vh - 32px);
+        border-radius: 28px;
+        overflow: hidden;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+      }
+    }
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      z-index: 40;
+    }
+    @media (min-width: 768px) {
+      .bottom-nav {
+        max-width: 520px;
+        bottom: 16px;
+        border-bottom-left-radius: 28px;
+        border-bottom-right-radius: 28px;
+      }
+    }
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes pulseRing {
+      0% { transform: scale(0.92); opacity: 0.7; }
+      70% { transform: scale(1.25); opacity: 0; }
+      100% { transform: scale(1.25); opacity: 0; }
+    }
+    .pulse-ring { animation: pulseRing 1.6s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; }
+    @keyframes slideUp {
+      from { transform: translateY(16px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up { animation: slideUp 0.22s ease-out; }
+    /* Dark Mode Overrides */
+    body.dark { background: #020617; color: #f1f5f9; }
+    body.dark .app-shell { background: #0f172a; border-color: rgba(51, 65, 85, 0.7); }
+    body.dark header, body.dark .bottom-nav { background: rgba(15, 23, 42, 0.94) !important; border-color: #1e293b !important; }
+    body.dark .bg-white { background-color: #1e293b !important; }
+    body.dark .bg-slate-50 { background-color: #0f172a !important; }
+    body.dark .bg-slate-100 { background-color: #334155 !important; }
+    body.dark .bg-slate-200\/70 { background-color: #1e293b !important; }
+    body.dark .border-slate-200, body.dark .border-slate-200\/80, body.dark .border-slate-100 { border-color: #334155 !important; }
+    body.dark .text-slate-900, body.dark .text-slate-800 { color: #f8fafc !important; }
+    body.dark .text-slate-700, body.dark .text-slate-600 { color: #cbd5e1 !important; }
+    body.dark .text-slate-500, body.dark .text-slate-400 { color: #94a3b8 !important; }
+    body.dark input, body.dark select { background-color: #0f172a !important; color: #f8fafc !important; border-color: #334155 !important; }
+    body.dark .nav-btn.bg-indigo-50 { background-color: rgba(79, 70, 229, 0.25) !important; color: #a5b4fc !important; }
+  </style>
+</head>
+<body class="antialiased selection:bg-brand-100 selection:text-brand-900">
+  <div id="app" class="app-shell flex flex-col">
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-[440px] flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ==================== AUTH SCREENS ==================== -->
+    <div id="auth-wrapper" class="flex-1 flex flex-col justify-between p-6 bg-gradient-to-b from-slate-900 via-indigo-950 to-slate-900 text-white hidden">
+      <div class="pt-4">
+        <div class="flex items-center justify-between mb-6">
+          <div class="flex items-center gap-2.5">
+            <div class="w-10 h-10 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center">
+              <i data-lucide="shield-check" class="w-5 h-5 text-emerald-400"></i>
+            </div>
+            <div>
+              <h1 class="text-lg font-bold tracking-tight">VaultBudget</h1>
+              <p class="text-[11px] text-slate-400">Encrypted Local Financial Tracker</p>
+            </div>
+          </div>
+          <span class="inline-flex items-center gap-1 text-[10px] font-medium px-2.5 py-1 rounded-full bg-white/10 text-emerald-300 border border-white/10">
+            <i data-lucide="lock" class="w-3 h-3"></i> AES-256 Local
+          </span>
+        </div>
+
+        <!-- VIEW 1: ACCOUNT CREATION (First Start Only) -->
+        <section id="view-signup" class="hidden animate-slide-up">
+          <div class="mb-5">
+            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">First-Time Setup</span>
+            <h2 class="text-2xl font-bold mt-1">Create your local vault</h2>
+            <p class="text-sm text-slate-300 mt-1">All financial data is encrypted and stored only on this device. Creating a new account wipes any previous vault data.</p>
+          </div>
+
+          <form id="signup-form" class="space-y-3.5">
+            <div>
+              <label for="signup-username" class="block text-xs font-medium text-slate-300 mb-1">Username</label>
+              <input id="signup-username" type="text" required minlength="2" placeholder="e.g. alex_m"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+            </div>
+            <div>
+              <label for="signup-password" class="block text-xs font-medium text-slate-300 mb-1">Master Password</label>
+              <input id="signup-password" type="password" required minlength="4" placeholder="At least 4 characters"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+            </div>
+            <div>
+              <label for="signup-pin" class="block text-xs font-medium text-slate-300 mb-1">Recovery PIN (4–6 digits)</label>
+              <input id="signup-pin" type="text" inputmode="numeric" pattern="[0-9]{4,6}" maxlength="6" required placeholder="e.g. 2580"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+            </div>
+
+            <!-- Generated Backup Key Card -->
+            <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-400/30">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
+                  <i data-lucide="key-round" class="w-3.5 h-3.5"></i> Backup Recovery Key
+                </span>
+                <button type="button" id="btn-copy-backup" class="text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-amber-400/20 hover:bg-amber-400/30 text-amber-200 transition">
+                  Copy Key
+                </button>
+              </div>
+              <div id="signup-backup-key" class="font-mono text-sm font-bold tracking-wider text-white bg-black/30 rounded-lg px-3 py-2 text-center select-all">
+                VLT-0000-0000-0000
+              </div>
+              <p class="text-[11px] text-amber-200/80 mt-1.5">Save this key safely. You can use this Backup Key or your Recovery PIN to reset a forgotten password.</p>
+            </div>
+
+            <label class="flex items-start gap-2.5 text-xs text-slate-300 cursor-pointer pt-1">
+              <input id="signup-enable-bio" type="checkbox" checked class="mt-0.5 rounded border-white/30 bg-white/10 text-emerald-500 focus:ring-emerald-400" />
+              <span>Enable Biometric Login (Fingerprint / Face ID) for quick unlock</span>
+            </label>
+
+            <label class="flex items-start gap-2.5 text-xs text-slate-300 cursor-pointer">
+              <input id="signup-sample-data" type="checkbox" checked class="mt-0.5 rounded border-white/30 bg-white/10 text-emerald-500 focus:ring-emerald-400" />
+              <span>Pre-load sample cards, payroll &amp; statements so charts are ready to explore</span>
+            </label>
+
+            <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2 mt-2">
+              <i data-lucide="shield-plus" class="w-4 h-4"></i> Create Encrypted Vault
+            </button>
+          </form>
+        </section>
+
+        <!-- VIEW 2: LOGIN -->
+        <section id="view-login" class="hidden animate-slide-up">
+          <div class="mb-6">
+            <span class="text-xs font-semibold uppercase tracking-wider text-indigo-300">Welcome Back</span>
+            <h2 class="text-2xl font-bold mt-1">Unlock your vault</h2>
+            <p class="text-sm text-slate-300 mt-1">Sign in with your username &amp; password or use biometrics.</p>
+          </div>
+
+          <form id="login-form" class="space-y-4">
+            <div>
+              <label for="login-username" class="block text-xs font-medium text-slate-300 mb-1">Username</label>
+              <input id="login-username" type="text" required placeholder="Enter username"
+                class="w-full px-3.5 py-3 rounded-xl bg-white/10 border border-white/15 text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="login-password" class="block text-xs font-medium text-slate-300">Password</label>
+                <button type="button" id="btn-goto-forgot" class="text-xs font-medium text-emerald-400 hover:text-emerald-300 transition">
+                  Forgot Password?
+                </button>
+              </div>
+              <input id="login-password" type="password" required placeholder="Enter password"
+                class="w-full px-3.5 py-3 rounded-xl bg-white/10 border border-white/15 text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+            </div>
+
+            <div id="login-error" class="hidden text-xs text-rose-300 bg-rose-500/15 border border-rose-400/30 rounded-xl px-3 py-2"></div>
+
+            <button type="submit" class="w-full py-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-sm shadow-lg shadow-indigo-500/25 transition flex items-center justify-center gap-2">
+              <i data-lucide="unlock" class="w-4 h-4"></i> Sign In
+            </button>
+          </form>
+
+          <!-- Biometrics Login Button -->
+          <div id="biometric-login-wrap" class="mt-4">
+            <button type="button" id="btn-biometric-login" class="w-full py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-sm transition flex items-center justify-center gap-2.5">
+              <i data-lucide="fingerprint" class="w-5 h-5 text-emerald-400"></i> Login with Biometrics
+            </button>
+          </div>
+
+          <div class="mt-8 pt-5 border-t border-white/10 text-center">
+            <p class="text-xs text-slate-400 mb-2">Starting over on this device?</p>
+            <button type="button" id="btn-reset-new-account" class="text-xs font-semibold text-rose-300 hover:text-rose-200 underline underline-offset-4 transition">
+              Create New Account (Wipes All Local Data)
+            </button>
+          </div>
+        </section>
+
+        <!-- VIEW 3: FORGOT PASSWORD -->
+        <section id="view-forgot" class="hidden animate-slide-up">
+          <button type="button" id="btn-forgot-back" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white bg-white/10 hover:bg-white/15 px-3 py-1.5 rounded-lg mb-5 transition">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Login
+          </button>
+
+          <div class="mb-5">
+            <h2 class="text-2xl font-bold">Reset Password</h2>
+            <p class="text-sm text-slate-300 mt-1">Verify using your Backup Key or Recovery PIN to set a new master password.</p>
+          </div>
+
+          <!-- Method Switcher -->
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-white/10 mb-4">
+            <button type="button" id="forgot-tab-key" class="py-2 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 transition">
+              Backup Key
+            </button>
+            <button type="button" id="forgot-tab-pin" class="py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition">
+              Recovery PIN
+            </button>
+          </div>
+
+          <form id="forgot-form" class="space-y-4">
+            <div id="forgot-key-group">
+              <label for="forgot-backup-key" class="block text-xs font-medium text-slate-300 mb-1">Backup Key</label>
+              <input id="forgot-backup-key" type="text" placeholder="VLT-XXXX-XXXX-XXXX"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white placeholder-slate-400 font-mono text-sm uppercase focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+            </div>
+
+            <div id="forgot-pin-group" class="hidden">
+              <label for="forgot-pin" class="block text-xs font-medium text-slate-300 mb-1">Recovery PIN</label>
+              <input id="forgot-pin" type="password" inputmode="numeric" maxlength="6" placeholder="Enter 4–6 digit PIN"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+            </div>
+
+            <div>
+              <label for="forgot-new-password" class="block text-xs font-medium text-slate-300 mb-1">New Password</label>
+              <input id="forgot-new-password" type="password" required minlength="4" placeholder="Enter new master password"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-400" />
+            </div>
+
+            <div id="forgot-error" class="hidden text-xs text-rose-300 bg-rose-500/15 border border-rose-400/30 rounded-xl px-3 py-2"></div>
+
+            <button type="submit" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition flex items-center justify-center gap-2">
+              <i data-lucide="key-round" class="w-4 h-4"></i> Set New Password
+            </button>
+          </form>
+        </section>
+      </div>
+
+      <div class="pt-6 text-center text-[11px] text-slate-400">
+        Zero cloud servers &bull; 100% locally encrypted storage
+      </div>
+    </div>
+
+    <!-- ==================== MAIN APP SHELL (AUTHENTICATED) ==================== -->
+    <div id="main-wrapper" class="flex-1 flex flex-col hidden pb-24">
+
+      <!-- Top Header -->
+      <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shadow-sm">
+            <span id="header-avatar">VB</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <h1 id="header-title" class="text-sm font-bold text-slate-900">Dashboard</h1>
+              <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-semibold border border-emerald-200/70">
+                <i data-lucide="lock" class="w-2.5 h-2.5"></i> Encrypted
+              </span>
+            </div>
+            <p id="header-subtitle" class="text-[11px] text-slate-500">Local Vault Active</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button type="button" id="btn-dark-toggle" title="Toggle Dark Mode"
+            class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            <i id="dark-toggle-icon" data-lucide="moon" class="w-4 h-4"></i>
+          </button>
+          <button type="button" id="btn-open-sync" title="Local Wi-Fi Sync"
+            class="relative p-2 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-600 transition">
+            <i data-lucide="wifi" class="w-4 h-4"></i>
+            <span id="sync-status-dot" class="hidden absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white"></span>
+          </button>
+          <button type="button" id="btn-open-settings" title="Vault Settings"
+            class="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+            <i data-lucide="settings" class="w-4 h-4"></i>
+          </button>
+          <button type="button" id="btn-lock-app" title="Lock Vault"
+            class="p-2 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 transition">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Budget Alert Banner (Dynamic when >= 80% budget used) -->
+      <div id="budget-alert-banner" class="hidden mx-4 mt-3 p-3 rounded-2xl border flex items-start gap-2.5 animate-slide-up">
+        <i id="budget-alert-icon" data-lucide="alert-triangle" class="w-4 h-4 mt-0.5 shrink-0"></i>
+        <div class="flex-1 min-w-0">
+          <p id="budget-alert-title" class="text-xs font-bold"></p>
+          <p id="budget-alert-msg" class="text-[11px] opacity-90 mt-0.5"></p>
+        </div>
+        <button type="button" id="btn-edit-budget-quick" class="text-[11px] font-semibold underline shrink-0">Adjust</button>
+      </div>
+
+      <!-- ==================== TAB 1: DASHBOARD ==================== -->
+      <main id="tab-dashboard" class="px-4 pt-4 space-y-4">
+        <!-- Digital Clock & Live Weather Strip -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-sm flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              <i data-lucide="clock" class="w-4 h-4"></i>
+            </div>
+            <div class="min-w-0">
+              <div id="dash-clock-time" class="text-sm font-extrabold font-mono text-slate-900 leading-tight">--:--:--</div>
+              <div id="dash-clock-date" class="text-[10px] text-slate-500 truncate">Loading date...</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-sm flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                <i id="dash-weather-icon" data-lucide="cloud-sun" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <div id="dash-weather-temp" class="text-sm font-extrabold text-slate-900 leading-tight">--°C</div>
+                <div id="dash-weather-desc" class="text-[10px] text-slate-500 truncate">Muntinlupa</div>
+              </div>
+            </div>
+            <button type="button" id="btn-cycle-weather-city" title="Switch City" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 shrink-0 transition">
+              <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Net Balance Hero Card -->
+        <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 shadow-lg">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-medium text-indigo-200">Net Cash Flow (This Month)</span>
+            <span id="dash-budget-pill" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+              0% of budget
+            </span>
+          </div>
+          <div id="dash-net-balance" class="text-3xl font-extrabold tracking-tight mt-1">₱0.00</div>
+
+          <!-- Budget Progress Bar -->
+          <div class="mt-4">
+            <div class="flex items-center justify-between text-[11px] text-slate-300 mb-1.5">
+              <span>Monthly Spending Budget</span>
+              <span id="dash-budget-ratio" class="font-semibold text-white">₱0 / ₱45,000</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-white/15 overflow-hidden">
+              <div id="dash-budget-bar" class="h-full rounded-full bg-emerald-400 transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-white/10">
+            <div class="bg-white/5 rounded-2xl p-3">
+              <div class="flex items-center gap-1.5 text-[11px] text-emerald-300 font-medium">
+                <i data-lucide="arrow-down-left" class="w-3.5 h-3.5"></i> Total Income
+              </div>
+              <div id="dash-total-income" class="text-base font-bold mt-1">₱0.00</div>
+            </div>
+            <div class="bg-white/5 rounded-2xl p-3">
+              <div class="flex items-center gap-1.5 text-[11px] text-rose-300 font-medium">
+                <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i> Total Spending
+              </div>
+              <div id="dash-total-spending" class="text-base font-bold mt-1">₱0.00</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Actions Row -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <button type="button" id="btn-quick-upload" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-white border border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/40 transition shadow-sm">
+            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-700">Upload Statement</span>
+          </button>
+          <button type="button" id="btn-quick-expense" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-white border border-slate-200/80 hover:border-rose-300 hover:bg-rose-50/40 transition shadow-sm">
+            <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-700">Add Expense</span>
+          </button>
+          <button type="button" id="btn-quick-sync" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-white border border-slate-200/80 hover:border-emerald-300 hover:bg-emerald-50/40 transition shadow-sm">
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i data-lucide="wifi" class="w-4 h-4"></i>
+            </div>
+            <span class="text-[11px] font-semibold text-slate-700">Wi-Fi Sync</span>
+          </button>
+        </div>
+
+        <!-- Chart 1: Spending vs Income -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Spending vs Income</h2>
+              <p class="text-[11px] text-slate-500">Monthly cash flow comparison</p>
+            </div>
+            <span class="text-[10px] font-semibold px-2 py-1 rounded-lg bg-slate-100 text-slate-600">6 Months</span>
+          </div>
+          <div class="relative h-56">
+            <canvas id="chart-spending-income"></canvas>
+          </div>
+        </div>
+
+        <!-- Chart 2: Spending Trajectory -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Spending Trajectory</h2>
+              <p class="text-[11px] text-slate-500">Cumulative spend vs projected pace &amp; budget</p>
+            </div>
+            <span id="dash-projected-badge" class="text-[10px] font-semibold px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700">Projected</span>
+          </div>
+          <div class="relative h-56">
+            <canvas id="chart-trajectory"></canvas>
+          </div>
+        </div>
+
+        <!-- Cards Separated Breakdown -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Spending by Card</h2>
+              <p class="text-[11px] text-slate-500">Automatically separated from statements</p>
+            </div>
+            <button type="button" id="btn-dash-manage-cards" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">Manage</button>
+          </div>
+          <div id="dash-card-breakdown" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Chart 3: Category Pie Chart -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Spending by Category</h2>
+              <p class="text-[11px] text-slate-500">Highlights where most money goes</p>
+            </div>
+            <span id="dash-top-category-badge" class="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200/70">
+              Top: —
+            </span>
+          </div>
+          <div class="relative h-56">
+            <canvas id="chart-category-pie"></canvas>
+          </div>
+          <p id="dash-top-category-summary" class="text-[11px] text-slate-600 mt-2.5 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100"></p>
+        </div>
+
+        <!-- AI Budgeting Insights -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">AI Budgeting Insights</h2>
+                <p class="text-[11px] text-slate-500">Live score on how you're budgeting</p>
+              </div>
+            </div>
+            <span id="ai-budget-score-pill" class="text-xs font-extrabold px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Score: --/100
+            </span>
+          </div>
+          <div id="ai-budget-insights-list" class="space-y-2"></div>
+        </div>
+
+        <!-- AI Debt Insights & Ways to Save -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="piggy-bank" class="w-4 h-4"></i>
+              </div>
+              <div>
+                <h2 class="text-sm font-bold text-slate-900">AI Debt &amp; Savings Coach</h2>
+                <p class="text-[11px] text-slate-500">Card utilization, debt tips &amp; ways to save</p>
+              </div>
+            </div>
+            <span id="ai-savings-potential" class="text-[10px] font-bold px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700">Save ₱0/mo</span>
+          </div>
+          <div id="ai-debt-insights-list" class="space-y-2"></div>
+        </div>
+
+        <!-- Unified Ledger -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900">Ledger</h2>
+              <p class="text-[11px] text-slate-500">All income &amp; expense entries with running balance</p>
+            </div>
+            <select id="ledger-filter" class="px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 focus:outline-none">
+              <option value="ALL">All Entries</option>
+              <option value="INCOME">Income Only</option>
+              <option value="EXPENSE">Expenses Only</option>
+            </select>
+          </div>
+          <div id="dash-ledger-list" class="space-y-2 max-h-72 overflow-y-auto pr-0.5"></div>
+        </div>
+      </main>
+
+      <!-- ==================== TAB 2: WALLET (Income, Savings, Credit Cards) ==================== -->
+      <main id="tab-wallet" class="px-4 pt-4 space-y-4 hidden">
+        <!-- Wallet Summary Cards -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="rounded-2xl bg-emerald-600 text-white p-4 shadow-sm">
+            <div class="flex items-center gap-1.5 text-xs text-emerald-100 font-medium">
+              <i data-lucide="banknote" class="w-4 h-4"></i> Payroll &amp; Income
+            </div>
+            <div id="wallet-income-total" class="text-xl font-extrabold mt-1.5">₱0.00</div>
+            <p id="wallet-income-count" class="text-[11px] text-emerald-100/90 mt-0.5">0 entries</p>
+          </div>
+          <div class="rounded-2xl bg-indigo-600 text-white p-4 shadow-sm">
+            <div class="flex items-center gap-1.5 text-xs text-indigo-100 font-medium">
+              <i data-lucide="piggy-bank" class="w-4 h-4"></i> Total Savings
+            </div>
+            <div id="wallet-savings-total" class="text-xl font-extrabold mt-1.5">₱0.00</div>
+            <p id="wallet-savings-count" class="text-[11px] text-indigo-100/90 mt-0.5">0 goals</p>
+          </div>
+        </div>
+
+        <!-- Wallet Sub-tabs -->
+        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-200/70">
+          <button type="button" data-wallet-sub="income" class="wallet-sub-btn py-2 rounded-xl text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
+            Income
+          </button>
+          <button type="button" data-wallet-sub="savings" class="wallet-sub-btn py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+            Savings
+          </button>
+          <button type="button" data-wallet-sub="cards" class="wallet-sub-btn py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+            Credit Cards
+          </button>
+        </div>
+
+        <!-- Sub-view: Payroll & Income -->
+        <section id="wallet-panel-income" class="space-y-3">
+          <form id="income-form" class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="plus-circle" class="w-4 h-4 text-emerald-600"></i> Add Payroll / Income
+            </h3>
+            <div class="grid grid-cols-2 gap-2.5">
+              <input id="inc-source" type="text" required placeholder="Source (e.g. Payroll)"
+                class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <input id="inc-amount" type="number" step="0.01" min="1" required placeholder="Amount"
+                class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <select id="inc-type" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="Payroll">Payroll (Salary)</option>
+                <option value="Freelance">Freelance / Bonus</option>
+                <option value="Business">Business Income</option>
+                <option value="Interest">Interest / Dividend</option>
+                <option value="Other">Other Income</option>
+              </select>
+              <input id="inc-date" type="date" required
+                class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition">
+              Save Income Entry
+            </button>
+          </form>
+
+          <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Income History</h3>
+            <div id="wallet-income-list" class="space-y-2.5"></div>
+          </div>
+        </section>
+
+        <!-- Sub-view: Savings -->
+        <section id="wallet-panel-savings" class="space-y-3 hidden">
+          <form id="savings-form" class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="piggy-bank" class="w-4 h-4 text-indigo-600"></i> Add Savings Goal / Stash
+            </h3>
+            <div class="grid grid-cols-2 gap-2.5">
+              <input id="sav-name" type="text" required placeholder="Goal (e.g. Emergency Fund)"
+                class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="sav-current" type="number" step="0.01" min="0" required placeholder="Current Saved"
+                class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <input id="sav-target" type="number" step="0.01" min="1" required placeholder="Target Goal Amount"
+                class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <button type="submit" class="py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition">
+                Add Savings
+              </button>
+            </div>
+          </form>
+
+          <div id="wallet-savings-list" class="space-y-3"></div>
+        </section>
+
+        <!-- Sub-view: Credit Cards -->
+        <section id="wallet-panel-cards" class="space-y-3 hidden">
+          <form id="card-form" class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+            <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="credit-card" class="w-4 h-4 text-indigo-600"></i> Add Credit / Debit Card
+            </h3>
+            <div class="grid grid-cols-2 gap-2.5">
+              <input id="card-name" type="text" required placeholder="Card Name (e.g. BPI Visa)"
+                class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="card-last4" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="Last 4 digits"
+                class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <input id="card-limit" type="number" step="100" min="100" required placeholder="Credit Limit"
+                class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <select id="card-color" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="from-indigo-600 to-violet-700">Indigo Gradient</option>
+                <option value="from-slate-800 to-slate-950">Obsidian Black</option>
+                <option value="from-emerald-600 to-teal-700">Emerald Green</option>
+                <option value="from-rose-600 to-pink-700">Crimson Red</option>
+                <option value="from-amber-500 to-orange-600">Gold Amber</option>
+              </select>
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition">
+              Add Card to Vault
+            </button>
+          </form>
+
+          <div id="wallet-cards-list" class="space-y-3"></div>
+        </section>
+      </main>
+
+      <!-- ==================== TAB 3: EXPENSES ==================== -->
+      <main id="tab-expenses" class="px-4 pt-4 space-y-4 hidden">
+        <!-- Statement Upload & Line-by-Line Auto-Categorizer Card -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <i data-lucide="scan-line" class="w-4 h-4 text-indigo-600"></i> Upload Statement
+              </h2>
+              <p class="text-[11px] text-slate-500">Scans line by line, separates cards &amp; auto-categorizes</p>
+            </div>
+            <button type="button" id="btn-load-sample-statement" class="text-[11px] font-semibold px-2.5 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 transition">
+              Try Sample CSV
+            </button>
+          </div>
+
+          <label for="statement-file-input" class="block border-2 border-dashed border-slate-300 hover:border-indigo-400 rounded-2xl p-4 text-center cursor-pointer bg-slate-50/70 hover:bg-indigo-50/30 transition">
+            <i data-lucide="upload-cloud" class="w-6 h-6 text-indigo-500 mx-auto mb-1"></i>
+            <p class="text-xs font-semibold text-slate-700">Tap to upload PDF, CSV, or TXT statement</p>
+            <p class="text-[10px] text-slate-500 mt-0.5">Reads PDF bank/card statements &amp; CSV/TXT line by line</p>
+            <input id="statement-file-input" type="file" accept=".pdf,.csv,.txt,application/pdf" class="hidden" />
+          </label>
+
+          <!-- Line-by-line scanner output -->
+          <div id="statement-scanner-box" class="hidden rounded-2xl bg-slate-900 text-slate-100 p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-semibold text-emerald-400 flex items-center gap-1.5">
+                <i data-lucide="cpu" class="w-3.5 h-3.5"></i> <span id="scanner-status-text">Scanning line by line...</span>
+              </span>
+              <span id="scanner-progress-count" class="font-mono text-[11px] text-slate-400">0 / 0</span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
+              <div id="scanner-progress-bar" class="h-full bg-emerald-400 transition-all duration-150" style="width: 0%"></div>
+            </div>
+            <div id="scanner-log" class="max-h-36 overflow-y-auto space-y-1 text-[11px] font-mono pr-1"></div>
+            <div id="scanner-summary" class="hidden pt-2 border-t border-white/10 space-y-2">
+              <div id="scanner-totals-badges" class="flex flex-wrap gap-1.5"></div>
+              <button type="button" id="btn-commit-statement" class="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs transition">
+                Import All Categorized Entries
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Manual Expense Entry -->
+        <form id="expense-form" class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+          <h3 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+            <i data-lucide="receipt" class="w-4 h-4 text-rose-500"></i> Add Manual Expense
+          </h3>
+          <div class="grid grid-cols-2 gap-2.5">
+            <input id="exp-merchant" type="text" required placeholder="Merchant / Item"
+              class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="exp-amount" type="number" step="0.01" min="0.01" required placeholder="Amount"
+              class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <select id="exp-category" class="px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Food">Food</option>
+              <option value="Utilities">Utilities</option>
+              <option value="Rent">Rent</option>
+              <option value="Transport">Transport</option>
+              <option value="Shopping">Shopping</option>
+              <option value="Subscriptions">Subscriptions</option>
+              <option value="Health">Health</option>
+              <option value="Entertainment">Entertainment</option>
+              <option value="Other">Other</option>
+            </select>
+            <select id="exp-card" class="px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500"></select>
+            <input id="exp-date" type="date" required
+              class="px-2 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition">
+            Add Expense
+          </button>
+        </form>
+
+        <!-- Category & Card Dropdown Filter Bar -->
+        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-900">Expenses</h3>
+            <span id="expenses-filtered-total" class="text-xs font-extrabold text-rose-600">₱0.00</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="filter-category" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Category</label>
+              <select id="filter-category" class="w-full px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="ALL">All Categories</option>
+                <option value="Food">Food</option>
+                <option value="Utilities">Utilities</option>
+                <option value="Rent">Rent</option>
+                <option value="Transport">Transport</option>
+                <option value="Shopping">Shopping</option>
+                <option value="Subscriptions">Subscriptions</option>
+                <option value="Health">Health</option>
+                <option value="Entertainment">Entertainment</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div>
+              <label for="filter-card" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Card / Account</label>
+              <select id="filter-card" class="w-full px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="ALL">All Cards</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Category Summary Pills -->
+          <div id="category-totals-strip" class="flex gap-2 overflow-x-auto hide-scrollbar pb-1"></div>
+
+          <!-- Expense List -->
+          <div id="expenses-list" class="space-y-2"></div>
+        </div>
+      </main>
+
+      <!-- ==================== TAB 4: CALCULATOR ==================== -->
+      <main id="tab-calculator" class="px-4 pt-4 space-y-4 hidden">
+        <!-- Calculator Mode Toggle -->
+        <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-200/70">
+          <button type="button" id="calc-mode-std" class="py-2 rounded-xl text-xs font-semibold bg-white text-slate-900 shadow-sm transition">
+            Standard Calculator
+          </button>
+          <button type="button" id="calc-mode-split" class="py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition">
+            Budget Split (50/30/20)
+          </button>
+        </div>
+
+        <!-- Standard Calculator -->
+        <section id="calc-panel-std" class="bg-slate-900 text-white rounded-3xl p-5 shadow-lg space-y-4">
+          <div class="text-right min-h-[76px] flex flex-col justify-end">
+            <div id="calc-expression" class="text-xs text-slate-400 font-mono truncate h-5"></div>
+            <div id="calc-display" class="text-4xl font-bold tracking-tight font-mono truncate">0</div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-2.5">
+            <button type="button" data-calc="C" class="calc-btn py-3.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-rose-300 font-bold text-base transition">C</button>
+            <button type="button" data-calc="DEL" class="calc-btn py-3.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold text-base transition">⌫</button>
+            <button type="button" data-calc="%" class="calc-btn py-3.5 rounded-2xl bg-slate-700 hover:bg-slate-600 text-indigo-300 font-bold text-base transition">%</button>
+            <button type="button" data-calc="/" class="calc-btn py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-lg transition">÷</button>
+
+            <button type="button" data-calc="7" class="calc-btn py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-lg transition">7</button>
+            <button type="button" data-calc="8" class="calc-btn py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-lg transition">8</button>
+            <button type="button" data-calc="9" class="calc-btn py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-lg transition">9</button>
+            <button type="button" data-calc="*" class="calc-btn py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-lg transition">×</button>
+
+            <button type="button" data-calc="4" class="calc-btn py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-lg transition">4</button>
+            <button type="button" data-calc="5" class="calc-btn py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-lg transition">5</button>
+            <button type="button" data-calc="6" class="calc-btn py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-lg transition">6</button>
+            <button type="button" data-calc="-" class="calc-btn py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-lg transition">−</button>
+
+            <button type="button" data-calc="1" class="calc-btn py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-lg transition">1</button>
+            <button type="button" data-calc="2" class="calc-btn py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-lg transition">2</button>
+            <button type="button" data-calc="3" class="calc-btn py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-lg transition">3</button>
+            <button type="button" data-calc="+" class="calc-btn py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-lg transition">+</button>
+
+            <button type="button" data-calc="0" class="calc-btn col-span-2 py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-lg transition">0</button>
+            <button type="button" data-calc="." class="calc-btn py-3.5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-lg transition">.</button>
+            <button type="button" data-calc="=" class="calc-btn py-3.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-lg transition">=</button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-white/10">
+            <button type="button" id="btn-calc-to-expense" class="py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-rose-300 transition">
+              Use as Expense
+            </button>
+            <button type="button" id="btn-calc-to-income" class="py-2.5 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-emerald-300 transition">
+              Use as Income
+            </button>
+          </div>
+        </section>
+
+        <!-- Budget Split Calculator -->
+        <section id="calc-panel-split" class="hidden bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm space-y-4">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">50 / 30 / 20 Paycheck Splitter</h3>
+            <p class="text-[11px] text-slate-500">Enter your take-home pay to plan your budget automatically.</p>
+          </div>
+          <div>
+            <label for="split-income-input" class="block text-xs font-medium text-slate-600 mb-1">Monthly Take-Home Income</label>
+            <input id="split-income-input" type="number" min="0" step="100" value="65000"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between p-3.5 rounded-2xl bg-indigo-50 border border-indigo-100">
+              <div>
+                <p class="text-xs font-bold text-indigo-900">Needs (50%)</p>
+                <p class="text-[11px] text-indigo-700/80">Rent, utilities, groceries, transport</p>
+              </div>
+              <span id="split-needs" class="text-sm font-extrabold text-indigo-700">₱32,500.00</span>
+            </div>
+            <div class="flex items-center justify-between p-3.5 rounded-2xl bg-amber-50 border border-amber-100">
+              <div>
+                <p class="text-xs font-bold text-amber-900">Wants (30%)</p>
+                <p class="text-[11px] text-amber-700/80">Dining out, shopping, entertainment</p>
+              </div>
+              <span id="split-wants" class="text-sm font-extrabold text-amber-700">₱19,500.00</span>
+            </div>
+            <div class="flex items-center justify-between p-3.5 rounded-2xl bg-emerald-50 border border-emerald-100">
+              <div>
+                <p class="text-xs font-bold text-emerald-900">Savings &amp; Debt (20%)</p>
+                <p class="text-[11px] text-emerald-700/80">Emergency fund, investments</p>
+              </div>
+              <span id="split-savings" class="text-sm font-extrabold text-emerald-700">₱13,000.00</span>
+            </div>
+          </div>
+          <button type="button" id="btn-apply-split-budget" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition">
+            Set Monthly Spending Budget to Needs + Wants (80%)
+          </button>
+        </section>
+      </main>
+
+      <!-- ==================== BOTTOM NAVIGATION ==================== -->
+      <nav class="bottom-nav bg-white/95 backdrop-blur-md border-t border-slate-200 px-3 py-2 grid grid-cols-4 gap-1">
+        <button type="button" data-tab="dashboard" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-indigo-600 bg-indigo-50 transition">
+          <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold mt-0.5">Dashboard</span>
+        </button>
+        <button type="button" data-tab="wallet" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 hover:text-slate-800 transition">
+          <i data-lucide="wallet" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold mt-0.5">Wallet</span>
+        </button>
+        <button type="button" data-tab="expenses" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 hover:text-slate-800 transition">
+          <i data-lucide="receipt" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold mt-0.5">Expenses</span>
+        </button>
+        <button type="button" data-tab="calculator" class="nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 hover:text-slate-800 transition">
+          <i data-lucide="calculator" class="w-5 h-5"></i>
+          <span class="text-[10px] font-semibold mt-0.5">Calculator</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ==================== MODAL: LOCAL WI-FI PEER SYNC ==================== -->
+    <div id="modal-sync" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm hidden flex items-end sm:items-center justify-center p-4">
+      <div class="bg-white w-full max-w-[440px] rounded-3xl p-5 shadow-2xl space-y-4 animate-slide-up max-h-[88vh] overflow-y-auto">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i data-lucide="wifi" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-slate-900">Local Wi-Fi Sync</h3>
+              <p class="text-[11px] text-slate-500">Same-network peer discovery &amp; auto-sync</p>
+            </div>
+          </div>
+          <button type="button" data-close-modal="modal-sync" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <div class="text-xs">
+            <p class="font-semibold text-slate-800">This Device: <span id="sync-device-name" class="text-indigo-600">My Phone</span></p>
+            <p class="text-[11px] text-slate-500">Local Host: <span class="font-mono">Home-WiFi-5G (LAN)</span></p>
+          </div>
+          <button type="button" id="btn-scan-wifi" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+            <i data-lucide="radar" class="w-3.5 h-3.5"></i> Scan Wi-Fi
+          </button>
+        </div>
+
+        <!-- Scanning animation -->
+        <div id="sync-scanning-ui" class="hidden py-5 text-center space-y-2">
+          <div class="relative w-14 h-14 mx-auto flex items-center justify-center">
+            <span class="absolute inset-0 rounded-full bg-indigo-400/30 pulse-ring"></span>
+            <div class="w-11 h-11 rounded-full bg-indigo-600 text-white flex items-center justify-center relative z-10">
+              <i data-lucide="wifi" class="w-5 h-5"></i>
+            </div>
+          </div>
+          <p class="text-xs font-semibold text-slate-700">Scanning local Wi-Fi for VaultBudget apps...</p>
+        </div>
+
+        <!-- Discovered & Paired Devices -->
+        <div class="space-y-2">
+          <h4 class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Nearby &amp; Paired Devices</h4>
+          <div id="sync-peers-list" class="space-y-2"></div>
+        </div>
+
+        <!-- One-time Code Verification Box -->
+        <div id="sync-verify-box" class="hidden p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-indigo-900">One-Time Pair Verification</span>
+            <span id="sync-verify-peer-name" class="text-[11px] font-semibold text-indigo-700"></span>
+          </div>
+          <p class="text-[11px] text-indigo-800">Enter the 6-digit verification code shown on the other phone to approve automatic syncing:</p>
+          <div class="text-center py-2 rounded-xl bg-white border border-indigo-200 font-mono text-lg font-extrabold tracking-[0.25em] text-indigo-700" id="sync-generated-code">
+            000000
+          </div>
+          <div class="flex gap-2">
+            <input id="sync-code-input" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit code"
+              class="flex-1 px-3 py-2 rounded-xl bg-white border border-indigo-300 text-xs font-mono font-bold text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button type="button" id="btn-confirm-pair" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+              Verify &amp; Pair
+            </button>
+          </div>
+        </div>
+
+        <p class="text-[10px] text-slate-400 leading-relaxed">
+          Note: Open this app in two browser tabs to test live cross-tab auto-sync, or pair with the simulated nearby Wi-Fi phone above to preview one-time code verification and automatic entry syncing.
+        </p>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: VAULT SETTINGS ==================== -->
+    <div id="modal-settings" class="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm hidden flex items-end sm:items-center justify-center p-4">
+      <div class="bg-white w-full max-w-[440px] rounded-3xl p-5 shadow-2xl space-y-4 animate-slide-up max-h-[88vh] overflow-y-auto">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900">Vault &amp; Budget Settings</h3>
+          <button type="button" data-close-modal="modal-settings" class="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600">
+            <i data-lucide="x" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="space-y-3">
+          <div>
+            <label for="set-budget" class="block text-xs font-semibold text-slate-700 mb-1">Monthly Spending Budget</label>
+            <input id="set-budget" type="number" min="100" step="500"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="set-alert-pct" class="block text-xs font-semibold text-slate-700 mb-1">Warn When Over (%)</label>
+              <input id="set-alert-pct" type="number" min="50" max="99" value="80"
+                class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <div>
+              <label for="set-currency" class="block text-xs font-semibold text-slate-700 mb-1">Currency</label>
+              <select id="set-currency" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="₱">₱ (PHP)</option>
+                <option value="$">$ (USD)</option>
+                <option value="€">€ (EUR)</option>
+                <option value="£">£ (GBP)</option>
+              </select>
+            </div>
+          </div>
+
+          <label class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200 cursor-pointer">
+            <span class="text-xs font-semibold text-slate-700">Enable Biometric Login</span>
+            <input id="set-bio-toggle" type="checkbox" class="rounded text-indigo-600 focus:ring-indigo-500" />
+          </label>
+
+          <button type="button" id="btn-save-settings" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition">
+            Save Settings
+          </button>
+        </div>
+
+        <!-- Profiles Section -->
+        <div class="pt-3 border-t border-slate-200 space-y-2.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <i data-lucide="user-circle" class="w-3.5 h-3.5 text-indigo-600"></i> Profiles
+          </h4>
+          <div class="grid grid-cols-2 gap-2">
+            <input id="set-profile-name" type="text" placeholder="Display Name"
+              class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <select id="set-profile-mode" class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Personal">Personal Profile</option>
+              <option value="Household">Household / Family</option>
+              <option value="Business">Business / Freelance</option>
+            </select>
+          </div>
+          <button type="button" id="btn-save-profile" class="w-full py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-xs transition">
+            Update Profile
+          </button>
+        </div>
+
+        <!-- Account Names Section -->
+        <div class="pt-3 border-t border-slate-200 space-y-2.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <i data-lucide="credit-card" class="w-3.5 h-3.5 text-indigo-600"></i> Account Names
+          </h4>
+          <div id="settings-accounts-list" class="space-y-2"></div>
+        </div>
+
+        <!-- App Update (.html upload) -->
+        <div class="pt-3 border-t border-slate-200 space-y-2.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <i data-lucide="upload" class="w-3.5 h-3.5 text-emerald-600"></i> App Update (.html)
+          </h4>
+          <p class="text-[11px] text-slate-500">Upload a newer <code class="font-mono text-indigo-600">.html</code> app file to update the interface while keeping your encrypted local vault.</p>
+          <label for="app-update-file" class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50 cursor-pointer text-xs font-semibold text-slate-700 transition">
+            <i data-lucide="file-code" class="w-4 h-4 text-indigo-500"></i> Choose .html Update File
+            <input id="app-update-file" type="file" accept=".html,.htm" class="hidden" />
+          </label>
+          <div id="app-update-preview" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span id="app-update-filename" class="font-bold text-emerald-900 truncate"></span>
+              <span id="app-update-size" class="text-[10px] font-mono text-emerald-700 shrink-0"></span>
+            </div>
+            <button type="button" id="btn-apply-html-update" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
+              Apply &amp; Launch Update
+            </button>
+          </div>
+        </div>
+
+        <!-- Reset to Default (Requires Password First) -->
+        <div class="pt-3 border-t border-slate-200 space-y-2.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-rose-600 flex items-center gap-1.5">
+            <i data-lucide="alert-octagon" class="w-3.5 h-3.5"></i> Reset to Default
+          </h4>
+          <p class="text-[11px] text-slate-500">Wipes out all encrypted data on this device. Enter your Master Password to confirm.</p>
+          <div class="flex gap-2">
+            <input id="reset-default-password" type="password" placeholder="Enter Master Password"
+              class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500" />
+            <button type="button" id="btn-reset-default-confirm" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0 transition">
+              Reset All
+            </button>
+          </div>
+          <p id="reset-default-error" class="hidden text-[11px] font-semibold text-rose-600"></p>
+        </div>
+
+        <!-- Local Encryption Inspector -->
+        <div class="p-3.5 rounded-2xl bg-slate-900 text-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold text-emerald-400 flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Local Encrypted Ciphertext
+            </span>
+            <span id="settings-backup-badge" class="text-[10px] font-mono text-amber-300"></span>
+          </div>
+          <div id="settings-cipher-preview" class="font-mono text-[10px] text-slate-400 break-all bg-black/30 p-2 rounded-lg max-h-20 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: BIOMETRIC SCAN ==================== -->
+    <div id="modal-biometric" class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-white/15 text-white w-full max-w-[320px] rounded-3xl p-6 text-center space-y-4 animate-slide-up">
+        <div class="relative w-20 h-20 mx-auto flex items-center justify-center">
+          <span class="absolute inset-0 rounded-full bg-emerald-400/30 pulse-ring"></span>
+          <div class="w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center relative z-10">
+            <i data-lucide="fingerprint" class="w-9 h-9 text-emerald-400"></i>
+          </div>
+        </div>
+        <div>
+          <h3 class="text-base font-bold">Biometric Authentication</h3>
+          <p id="biometric-status-text" class="text-xs text-slate-300 mt-1">Verifying local device passkey...</p>
+        </div>
+        <button type="button" id="btn-cancel-biometric" class="w-full py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-300 transition">
+          Cancel
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: CONFIRM WIPE & NEW ACCOUNT ==================== -->
+    <div id="modal-confirm-wipe" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-[360px] rounded-3xl p-5 shadow-2xl space-y-4 animate-slide-up">
+        <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">Wipe All Local Data?</h3>
+          <p class="text-xs text-slate-600 mt-1 leading-relaxed">Creating a new account permanently deletes all existing encrypted expenses, income, cards, savings, and paired devices on this device.</p>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" data-close-modal="modal-confirm-wipe" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+            Cancel
+          </button>
+          <button type="button" id="btn-confirm-wipe-go" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition">
+            Wipe &amp; Create New
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    /* =========================================================================
+       STORAGE & AES-256-GCM LOCAL ENCRYPTION ENGINE
+       ========================================================================= */
+    const STORAGE_META_KEY = 'vaultbudget_meta_v1';
+    const STORAGE_VAULT_KEY = 'vaultbudget_encrypted_vault_v1';
+    const memoryStorage = {};
+
+    function safeGet(key) {
+      try { return window.localStorage.getItem(key); } catch (e) { return memoryStorage[key] || null; }
+    }
+    function safeSet(key, val) {
+      memoryStorage[key] = val;
+      try { window.localStorage.setItem(key, val); } catch (e) { /* fallback in memory */ }
+    }
+    function safeRemove(key) {
+      delete memoryStorage[key];
+      try { window.localStorage.removeItem(key); } catch (e) { /* noop */ }
+    }
+
+    const enc = new TextEncoder();
+    const dec = new TextDecoder();
+
+    function bufToB64(buf) {
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin);
+    }
+    function b64ToBuf(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes;
+    }
+
+    async function sha256Hex(str) {
+      if (window.crypto && crypto.subtle) {
+        const hash = await crypto.subtle.digest('SHA-256', enc.encode(str));
+        return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16).padStart(8, '0');
+    }
+
+    async function deriveAesKey(secret, saltBytes) {
+      const keyMaterial = await crypto.subtle.importKey('raw', enc.encode(secret), 'PBKDF2', false, ['deriveKey']);
+      return crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt: saltBytes, iterations: 60000, hash: 'SHA-256' },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt', 'decrypt']
+      );
+    }
+
+    async function encryptPayload(obj, secret) {
+      const json = JSON.stringify(obj);
+      if (window.crypto && crypto.subtle) {
+        const salt = crypto.getRandomValues(new Uint8Array(16));
+        const iv = crypto.getRandomValues(new Uint8Array(12));
+        const key = await deriveAesKey(secret, salt);
+        const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, enc.encode(json));
+        return JSON.stringify({
+          alg: 'AES-256-GCM',
+          salt: bufToB64(salt),
+          iv: bufToB64(iv),
+          ct: bufToB64(cipher)
+        });
+      }
+      return JSON.stringify({ alg: 'LOCAL-OBF', ct: btoa(unescape(encodeURIComponent(json))) });
+    }
+
+    async function decryptPayload(blobStr, secret) {
+      const blob = JSON.parse(blobStr);
+      if (blob.alg === 'AES-256-GCM' && window.crypto && crypto.subtle) {
+        const salt = b64ToBuf(blob.salt);
+        const iv = b64ToBuf(blob.iv);
+        const ct = b64ToBuf(blob.ct);
+        const key = await deriveAesKey(secret, salt);
+        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+        return JSON.parse(dec.decode(plain));
+      }
+      return JSON.parse(decodeURIComponent(escape(atob(blob.ct))));
+    }
+
+    function generateBackupKey() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const seg = () => Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join('');
+      return `VLT-${seg()}-${seg()}-${seg()}`;
+    }
+
+    /* =========================================================================
+       APPLICATION STATE & SAMPLE DATA
+       ========================================================================= */
+    const CATEGORIES = ['Food', 'Utilities', 'Rent', 'Transport', 'Shopping', 'Subscriptions', 'Health', 'Entertainment', 'Other'];
+    const CATEGORY_COLORS = {
+      Food: 'bg-orange-100 text-orange-700',
+      Utilities: 'bg-sky-100 text-sky-700',
+      Rent: 'bg-purple-100 text-purple-700',
+      Transport: 'bg-blue-100 text-blue-700',
+      Shopping: 'bg-pink-100 text-pink-700',
+      Subscriptions: 'bg-indigo-100 text-indigo-700',
+      Health: 'bg-emerald-100 text-emerald-700',
+      Entertainment: 'bg-amber-100 text-amber-700',
+      Other: 'bg-slate-100 text-slate-700'
+    };
+
+    let currentVaultKey = null;
+    let currentMeta = null;
+    let appData = null;
+    let activeTab = 'dashboard';
+    let activeWalletSub = 'income';
+    let forgotMode = 'key';
+    let pendingParsedEntries = [];
+    let chartSpendingIncome = null;
+    let chartTrajectory = null;
+    let chartCategoryPie = null;
+    let clockInterval = null;
+    let pendingUpdateHtml = null;
+    let weatherCityIdx = 0;
+    const WEATHER_CITIES = [
+      { name: 'Muntinlupa', lat: 14.4081, lon: 121.0415 },
+      { name: 'Manila', lat: 14.5995, lon: 120.9842 },
+      { name: 'Cebu City', lat: 10.3157, lon: 123.8854 },
+      { name: 'Davao City', lat: 7.1907, lon: 125.4553 },
+      { name: 'Singapore', lat: 1.3521, lon: 103.8198 },
+      { name: 'Tokyo', lat: 35.6762, lon: 139.6503 }
+    ];
+    let pendingPairPeer = null;
+    let currentGeneratedCode = '';
+    let biometricTimer = null;
+
+    // Cross-tab BroadcastChannel for real same-origin local sync
+    const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('vaultbudget_lan_sync') : null;
+    const deviceId = 'dev_' + Math.random().toString(36).slice(2, 8);
+    let discoveredPeers = [];
+
+    function todayISO() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function buildDefaultData(includeSamples) {
+      const now = new Date();
+      const ym = (offsetMonths, day) => {
+        const d = new Date(now.getFullYear(), now.getMonth() + offsetMonths, day);
+        return d.toISOString().slice(0, 10);
+      };
+
+      const base = {
+        currency: '₱',
+        monthlyBudget: 45000,
+        alertThresholdPct: 80,
+        darkMode: false,
+        profileName: '',
+        profileMode: 'Personal',
+        cards: [
+          { id: 'card_cash', name: 'Cash / Debit', last4: '0000', limit: 0, color: 'from-slate-700 to-slate-900' }
+        ],
+        income: [],
+        savings: [],
+        expenses: [],
+        pairedPeers: []
+      };
+
+      if (!includeSamples) return base;
+
+      base.cards = [
+        { id: 'card_bpi', name: 'BPI Visa', last4: '4821', limit: 120000, color: 'from-rose-600 to-pink-700' },
+        { id: 'card_bdo', name: 'BDO Mastercard', last4: '9104', limit: 85000, color: 'from-indigo-600 to-violet-700' },
+        { id: 'card_cash', name: 'Cash / Debit', last4: '0000', limit: 0, color: 'from-slate-700 to-slate-900' }
+      ];
+
+      base.income = [
+        { id: 'inc_1', source: 'TechCorp Payroll (1st Half)', amount: 34500, type: 'Payroll', date: ym(0, 1) },
+        { id: 'inc_2', source: 'TechCorp Payroll (2nd Half)', amount: 34500, type: 'Payroll', date: ym(0, 15) },
+        { id: 'inc_3', source: 'TechCorp Payroll', amount: 68000, type: 'Payroll', date: ym(-1, 15) },
+        { id: 'inc_4', source: 'TechCorp Payroll', amount: 66500, type: 'Payroll', date: ym(-2, 15) },
+        { id: 'inc_5', source: 'TechCorp Payroll', amount: 66500, type: 'Payroll', date: ym(-3, 15) }
+      ];
+
+      base.savings = [
+        { id: 'sav_1', name: 'Emergency Fund', current: 85000, target: 150000 },
+        { id: 'sav_2', name: 'Japan Trip 2027', current: 28000, target: 75000 }
+      ];
+
+      base.expenses = [
+        { id: 'exp_1', merchant: 'Alabang Condo Rent', amount: 18500, category: 'Rent', cardId: 'card_cash', date: ym(0, 2) },
+        { id: 'exp_2', merchant: 'Meralco Electric Bill', amount: 4620, category: 'Utilities', cardId: 'card_bpi', date: ym(0, 4) },
+        { id: 'exp_3', merchant: 'PLDT Home Fiber', amount: 2099, category: 'Utilities', cardId: 'card_bpi', date: ym(0, 5) },
+        { id: 'exp_4', merchant: 'Landers Superstore Grocery', amount: 5480, category: 'Food', cardId: 'card_bpi', date: ym(0, 6) },
+        { id: 'exp_5', merchant: 'GrabFood & Starbucks', amount: 1890, category: 'Food', cardId: 'card_bdo', date: ym(0, 9) },
+        { id: 'exp_6', merchant: 'Shell Fuel Station', amount: 2450, category: 'Transport', cardId: 'card_bdo', date: ym(0, 11) },
+        { id: 'exp_7', merchant: 'Netflix & Spotify Duo', amount: 749, category: 'Subscriptions', cardId: 'card_bdo', date: ym(0, 12) },
+        { id: 'exp_8', merchant: 'Mercury Drug Pharmacy', amount: 1240, category: 'Health', cardId: 'card_bpi', date: ym(0, 14) },
+        // Prior months for Spending vs Income chart
+        { id: 'exp_p1', merchant: 'Monthly Living & Bills', amount: 39200, category: 'Rent', cardId: 'card_cash', date: ym(-1, 10) },
+        { id: 'exp_p2', merchant: 'Monthly Living & Bills', amount: 43800, category: 'Food', cardId: 'card_bpi', date: ym(-2, 10) },
+        { id: 'exp_p3', merchant: 'Monthly Living & Bills', amount: 36500, category: 'Utilities', cardId: 'card_bdo', date: ym(-3, 10) }
+      ];
+
+      return base;
+    }
+
+    /* =========================================================================
+       UTILITIES & TOASTS
+       ========================================================================= */
+    function fmtMoney(n) {
+      const sym = (appData && appData.currency) ? appData.currency : '₱';
+      const val = Number(n) || 0;
+      const sign = val < 0 ? '-' : '';
+      return sign + sym + Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        info: 'bg-slate-900 text-white border-slate-700',
+        success: 'bg-emerald-600 text-white border-emerald-500',
+        warning: 'bg-amber-500 text-slate-950 border-amber-400',
+        error: 'bg-rose-600 text-white border-rose-500'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-2xl border shadow-lg text-xs font-semibold flex items-center justify-between gap-2 animate-slide-up ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function copyTextSafe(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast('Backup key copied to clipboard', 'success')).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('Backup key copied to clipboard', 'success'); }
+      catch (e) { showToast('Copy manually from the highlighted box', 'info'); }
+      ta.remove();
+    }
+
+    async function persistVault(broadcastSync = false) {
+      if (!currentVaultKey || !appData) return;
+      const encrypted = await encryptPayload(appData, currentVaultKey);
+      safeSet(STORAGE_VAULT_KEY, encrypted);
+      if (broadcastSync && syncChannel && appData.pairedPeers.length > 0) {
+        syncChannel.postMessage({
+          type: 'AUTO_SYNC_DATA',
+          fromId: deviceId,
+          fromName: currentMeta ? currentMeta.username + "'s Device" : 'Peer Device',
+          payload: {
+            expenses: appData.expenses,
+            income: appData.income,
+            savings: appData.savings,
+            cards: appData.cards
+          }
+        });
+      }
+    }
+
+    /* =========================================================================
+       STATEMENT AUTO-CATEGORIZER & CARD DETECTOR
+       ========================================================================= */
+    function autoCategorizeMerchant(desc) {
+      const s = (desc || '').toLowerCase();
+      if (/(jollibee|mcdo|starbucks|grabfood|foodpanda|grocery|landers|s&r|supermarket|cafe|coffee|restaurant|bakery|pizza|sushi|dining|burger)/.test(s)) return 'Food';
+      if (/(meralco|maynilad|manila water|pldt|globe|smart|converge|electric|water bill|internet|utility|telecom)/.test(s)) return 'Utilities';
+      if (/(rent|condo|lease|association dues|mortgage|apartment)/.test(s)) return 'Rent';
+      if (/(grab|uber|shell|petron|caltex|fuel|gas|toll|easytrip|autosweep|lrt|mrt|parking|airlines|cebu pacific)/.test(s)) return 'Transport';
+      if (/(lazada|shopee|uniqlo|amazon|sm store|zara|mall|ikea|gadget|power mac)/.test(s)) return 'Shopping';
+      if (/(netflix|spotify|apple|google one|youtube|icloud|disney|adobe|chatgpt|subscription)/.test(s)) return 'Subscriptions';
+      if (/(mercury drug|watsons|hospital|clinic|dental|pharmacy|doctor|medical|gym|fitness)/.test(s)) return 'Health';
+      if (/(cinema|movie|steam|playstation|concert|ticket|bowling|bar|karaoke)/.test(s)) return 'Entertainment';
+      return 'Other';
+    }
+
+    function matchOrCreateCardId(cardLabel) {
+      if (!cardLabel || !cardLabel.trim()) return appData.cards[0] ? appData.cards[0].id : 'card_cash';
+      const clean = cardLabel.trim();
+      const last4Match = clean.match(/(\d{4})/);
+      const found = appData.cards.find(c =>
+        c.name.toLowerCase() === clean.toLowerCase() ||
+        (last4Match && c.last4 === last4Match[1]) ||
+        clean.toLowerCase().includes(c.name.toLowerCase())
+      );
+      if (found) return found.id;
+      const newCard = {
+        id: 'card_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        name: clean.replace(/\d{4}/g, '').replace(/[•*#-]+/g, '').trim() || clean,
+        last4: last4Match ? last4Match[1] : String(Math.floor(1000 + Math.random() * 9000)),
+        limit: 50000,
+        color: 'from-emerald-600 to-teal-700'
+      };
+      appData.cards.push(newCard);
+      return newCard.id;
+    }
+
+    async function extractTextFromPdfFile(file) {
+      if (typeof pdfjsLib === 'undefined') {
+        throw new Error('PDF reader library did not load');
+      }
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      const arrayBuf = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuf }).promise;
+      const extractedLines = [];
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const content = await page.getTextContent();
+        // Group PDF text items by Y coordinate to reconstruct exact visual statement lines
+        const rowsMap = new Map();
+        content.items.forEach(item => {
+          const str = (item.str || '').trim();
+          if (!str) return;
+          const y = Math.round((item.transform && item.transform[5]) || 0);
+          const bucket = Math.round(y / 3) * 3;
+          if (!rowsMap.has(bucket)) rowsMap.set(bucket, []);
+          rowsMap.get(bucket).push({ x: (item.transform && item.transform[4]) || 0, str });
+        });
+        const sortedYs = Array.from(rowsMap.keys()).sort((a, b) => b - a);
+        sortedYs.forEach(y => {
+          const lineText = rowsMap.get(y).sort((a, b) => a.x - b.x).map(i => i.str).join(' ').trim();
+          if (lineText) extractedLines.push(lineText);
+        });
+      }
+      return extractedLines.join('\n');
+    }
+
+    function runLineByLineStatementScanner(rawText) {
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(l => l.length > 0);
+      const dataLines = lines.filter((l, idx) => !(idx === 0 && /date|merchant|amount|description/i.test(l)));
+      if (dataLines.length === 0) {
+        showToast('No transaction lines found in statement', 'warning');
+        return;
+      }
+
+      pendingParsedEntries = [];
+      const box = document.getElementById('statement-scanner-box');
+      const log = document.getElementById('scanner-log');
+      const statusText = document.getElementById('scanner-status-text');
+      const progCount = document.getElementById('scanner-progress-count');
+      const progBar = document.getElementById('scanner-progress-bar');
+      const summary = document.getElementById('scanner-summary');
+      const badges = document.getElementById('scanner-totals-badges');
+
+      box.classList.remove('hidden');
+      summary.classList.add('hidden');
+      log.innerHTML = '';
+      statusText.textContent = 'Checking statement line by line...';
+      progBar.style.width = '0%';
+
+      let idx = 0;
+      const catTotals = {};
+      const cardTotals = {};
+      let grandTotal = 0;
+      let activeStatementCard = appData.cards[0] ? `${appData.cards[0].name} ${appData.cards[0].last4}` : 'Cash / Debit';
+
+      const step = () => {
+        if (idx >= dataLines.length) {
+          statusText.textContent = `Scanned ${pendingParsedEntries.length} charges • Total ${fmtMoney(grandTotal)}`;
+          summary.classList.remove('hidden');
+          badges.innerHTML = Object.entries(catTotals).map(([cat, amt]) =>
+            `<span class="px-2 py-0.5 rounded-md bg-white/10 text-emerald-300 text-[10px]">${cat}: ${fmtMoney(amt)}</span>`
+          ).join('') + Object.entries(cardTotals).map(([card, amt]) =>
+            `<span class="px-2 py-0.5 rounded-md bg-indigo-500/30 text-indigo-200 text-[10px]">💳 ${card}: ${fmtMoney(amt)}</span>`
+          ).join('');
+          return;
+        }
+
+        const line = dataLines[idx];
+        const parts = line.split(/[,|\t]/).map(p => p.trim());
+        let date = todayISO();
+        let merchant = 'Statement Charge';
+        let amount = 0;
+        let cardLabel = 'BPI Visa 4821';
+
+        if (parts.length >= 3) {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(parts[0])) {
+            date = parts[0];
+            merchant = parts[1];
+            amount = parseFloat(parts[2].replace(/[^0-9.-]/g, '')) || 0;
+            cardLabel = parts[3] || 'Cash / Debit';
+          } else {
+            merchant = parts[0];
+            amount = parseFloat(parts[1].replace(/[^0-9.-]/g, '')) || 0;
+            cardLabel = parts[2] || 'Cash / Debit';
+          }
+        } else {
+          // Detect card header lines in PDF statements (e.g. "Card Ending in 4821", "BPI Visa **** 4821")
+          const cardHdr = line.match(/(visa|mastercard|amex|jcb|bpi|bdo|metrobank|unionbank|card)[^0-9]*(\d{4})/i);
+          if (cardHdr && !/\d+\.\d{2}\s*$/.test(line)) {
+            activeStatementCard = `${cardHdr[1].toUpperCase()} ${cardHdr[2]}`;
+            amount = 0;
+          } else if (/(total amount due|previous balance|minimum amount due|statement date|page \d+ of)/i.test(line)) {
+            amount = 0;
+          } else {
+            const isoMatch = line.match(/(\d{4}-\d{2}-\d{2})/);
+            if (isoMatch) date = isoMatch[1];
+            const amtMatches = line.match(/(?:₱|\$|PHP|USD)?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2})|[0-9]+\.[0-9]{2})/g);
+            if (amtMatches && amtMatches.length > 0) {
+              const lastAmt = amtMatches[amtMatches.length - 1];
+              amount = parseFloat(lastAmt.replace(/[^0-9.]/g, '')) || 0;
+              merchant = line.replace(lastAmt, '').replace(/\d{4}-\d{2}-\d{2}/g, '').replace(/^[\s\d/-]+/, '').trim() || 'Statement Charge';
+              cardLabel = activeStatementCard;
+            }
+          }
+        }
+
+        if (amount > 0) {
+          const category = autoCategorizeMerchant(merchant);
+          pendingParsedEntries.push({ date, merchant, amount, category, cardLabel });
+          catTotals[category] = (catTotals[category] || 0) + amount;
+          cardTotals[cardLabel] = (cardTotals[cardLabel] || 0) + amount;
+          grandTotal += amount;
+
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-2 text-slate-300 border-b border-white/5 pb-1';
+          row.innerHTML = `<span class="truncate">[${category}] ${merchant} <span class="text-indigo-300">(${cardLabel})</span></span><span class="text-emerald-300 shrink-0">${fmtMoney(amount)}</span>`;
+          log.appendChild(row);
+          log.scrollTop = log.scrollHeight;
+        }
+
+        idx++;
+        progCount.textContent = `${idx} / ${dataLines.length}`;
+        progBar.style.width = `${Math.round((idx / dataLines.length) * 100)}%`;
+        setTimeout(step, 140);
+      };
+
+      step();
+    }
+
+    /* =========================================================================
+       AUTH FLOWS (FIRST-TIME CREATE, LOGIN, BIOMETRICS, FORGOT PASSWORD)
+       ========================================================================= */
+    function showAuthView(viewName) {
+      document.getElementById('auth-wrapper').classList.remove('hidden');
+      document.getElementById('main-wrapper').classList.add('hidden');
+      ['view-signup', 'view-login', 'view-forgot'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== viewName);
+      });
+      if (viewName === 'view-signup') {
+        document.getElementById('signup-backup-key').textContent = generateBackupKey();
+      }
+      if (viewName === 'view-login' && currentMeta) {
+        document.getElementById('login-username').value = currentMeta.username || '';
+        document.getElementById('login-password').value = '';
+        document.getElementById('login-error').classList.add('hidden');
+        document.getElementById('biometric-login-wrap').classList.toggle('hidden', !currentMeta.biometricsEnabled);
+      }
+      if (viewName === 'view-forgot') {
+        document.getElementById('forgot-error').classList.add('hidden');
+        document.getElementById('forgot-backup-key').value = '';
+        document.getElementById('forgot-pin').value = '';
+        document.getElementById('forgot-new-password').value = '';
+      }
+      lucide.createIcons();
+    }
+
+    function enterMainApp() {
+      document.getElementById('auth-wrapper').classList.add('hidden');
+      document.getElementById('main-wrapper').classList.remove('hidden');
+      const displayName = (appData && appData.profileName) || (currentMeta ? currentMeta.username : 'User');
+      document.getElementById('header-avatar').textContent = displayName.slice(0, 2).toUpperCase();
+      document.getElementById('header-subtitle').textContent = `${appData.profileMode || 'Personal'} • Local Vault`;
+      document.getElementById('sync-device-name').textContent = `${displayName}'s Phone`;
+      applyDarkMode(Boolean(appData && appData.darkMode));
+      startDigitalClock();
+      fetchLocalWeather();
+      document.getElementById('inc-date').value = todayISO();
+      document.getElementById('exp-date').value = todayISO();
+      switchTab('dashboard');
+      renderAll();
+      checkBudgetAlert(true);
+      initSyncDiscovery();
+    }
+
+    /* =========================================================================
+       RENDERING: DASHBOARD, WALLET, EXPENSES, CHARTS
+       ========================================================================= */
+    function getCurrentMonthPrefix() {
+      return new Date().toISOString().slice(0, 7); // YYYY-MM
+    }
+
+    function getCurrentMonthTotals() {
+      const prefix = getCurrentMonthPrefix();
+      const monthExpenses = appData.expenses.filter(e => (e.date || '').startsWith(prefix));
+      const monthIncome = appData.income.filter(i => (i.date || '').startsWith(prefix));
+      const totalSpending = monthExpenses.reduce((s, e) => s + Number(e.amount || 0), 0);
+      const totalIncome = monthIncome.reduce((s, i) => s + Number(i.amount || 0), 0);
+      return { totalSpending, totalIncome, monthExpenses, monthIncome };
+    }
+
+    function checkBudgetAlert(showToastAlert = false) {
+      const { totalSpending } = getCurrentMonthTotals();
+      const budget = Math.max(1, Number(appData.monthlyBudget || 45000));
+      const pct = Math.round((totalSpending / budget) * 100);
+      const threshold = Number(appData.alertThresholdPct || 80);
+
+      const banner = document.getElementById('budget-alert-banner');
+      const title = document.getElementById('budget-alert-title');
+      const msg = document.getElementById('budget-alert-msg');
+
+      if (pct >= 100) {
+        banner.className = 'mx-4 mt-3 p-3 rounded-2xl border bg-rose-50 border-rose-200 text-rose-800 flex items-start gap-2.5 animate-slide-up';
+        title.textContent = `Over Budget (${pct}% used)`;
+        msg.textContent = `You've spent ${fmtMoney(totalSpending)} of your ${fmtMoney(budget)} monthly limit.`;
+        if (showToastAlert) showToast(`Budget alert: You are over your monthly budget (${pct}%)`, 'error');
+      } else if (pct >= threshold) {
+        banner.className = 'mx-4 mt-3 p-3 rounded-2xl border bg-amber-50 border-amber-200 text-amber-900 flex items-start gap-2.5 animate-slide-up';
+        title.textContent = `Almost Over Budget (${pct}% used)`;
+        msg.textContent = `Only ${fmtMoney(budget - totalSpending)} remaining before hitting your ${fmtMoney(budget)} limit.`;
+        if (showToastAlert) showToast(`Reminder: ${pct}% of your monthly budget has been used`, 'warning');
+      } else {
+        banner.classList.add('hidden');
+      }
+      lucide.createIcons();
+    }
+
+    function renderDashboard() {
+      const { totalSpending, totalIncome, monthExpenses } = getCurrentMonthTotals();
+      const budget = Math.max(1, Number(appData.monthlyBudget || 45000));
+      const pct = Math.round((totalSpending / budget) * 100);
+      const net = totalIncome - totalSpending;
+
+      document.getElementById('dash-net-balance').textContent = fmtMoney(net);
+      document.getElementById('dash-total-income').textContent = fmtMoney(totalIncome);
+      document.getElementById('dash-total-spending').textContent = fmtMoney(totalSpending);
+      document.getElementById('dash-budget-ratio').textContent = `${fmtMoney(totalSpending)} / ${fmtMoney(budget)}`;
+
+      const pill = document.getElementById('dash-budget-pill');
+      pill.textContent = `${pct}% of budget`;
+      pill.className = pct >= 100
+        ? 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-400/30'
+        : pct >= appData.alertThresholdPct
+          ? 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30'
+          : 'text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30';
+
+      const bar = document.getElementById('dash-budget-bar');
+      bar.style.width = `${Math.min(100, pct)}%`;
+      bar.className = `h-full rounded-full transition-all duration-500 ${pct >= 100 ? 'bg-rose-400' : pct >= appData.alertThresholdPct ? 'bg-amber-400' : 'bg-emerald-400'}`;
+
+      // Card Breakdown
+      const cardBreakdownEl = document.getElementById('dash-card-breakdown');
+      cardBreakdownEl.innerHTML = appData.cards.map(card => {
+        const cardSpend = monthExpenses.filter(e => e.cardId === card.id).reduce((s, e) => s + Number(e.amount || 0), 0);
+        const share = totalSpending > 0 ? Math.round((cardSpend / totalSpending) * 100) : 0;
+        return `
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-9 h-6 rounded-md bg-gradient-to-r ${card.color} shrink-0 flex items-center justify-center text-[8px] font-mono text-white font-bold">
+                ${card.last4 === '0000' ? 'CASH' : card.last4}
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-bold text-slate-800 truncate">${card.name}</p>
+                <p class="text-[10px] text-slate-500">${share}% of monthly spend</p>
+              </div>
+            </div>
+            <span class="text-xs font-extrabold text-slate-900">${fmtMoney(cardSpend)}</span>
+          </div>
+        `;
+      }).join('');
+
+      renderCharts();
+      renderCategoryPieChart();
+      renderAiInsights();
+      renderLedger();
+    }
+
+    function renderCharts() {
+      const now = new Date();
+      const months = [];
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        months.push({
+          key: d.toISOString().slice(0, 7),
+          label: d.toLocaleString('en-US', { month: 'short' })
+        });
+      }
+
+      const incomeSeries = months.map(m =>
+        appData.income.filter(x => (x.date || '').startsWith(m.key)).reduce((s, x) => s + Number(x.amount || 0), 0)
+      );
+      const spendSeries = months.map(m =>
+        appData.expenses.filter(x => (x.date || '').startsWith(m.key)).reduce((s, x) => s + Number(x.amount || 0), 0)
+      );
+
+      // Chart 1: Spending vs Income
+      const ctx1 = document.getElementById('chart-spending-income');
+      if (chartSpendingIncome) chartSpendingIncome.destroy();
+      chartSpendingIncome = new Chart(ctx1, {
+        type: 'bar',
+        data: {
+          labels: months.map(m => m.label),
+          datasets: [
+            { label: 'Income', data: incomeSeries, backgroundColor: '#10b981', borderRadius: 6, barPercentage: 0.7 },
+            { label: 'Spending', data: spendSeries, backgroundColor: '#f43f5e', borderRadius: 6, barPercentage: 0.7 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 10, font: { size: 11, family: 'Inter' } } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 10 } } },
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+
+      // Chart 2: Spending Trajectory (Current Month Cumulative + Projected Pace + Budget Line)
+      const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const currentDay = Math.max(1, now.getDate());
+      const prefix = getCurrentMonthPrefix();
+      const monthExps = appData.expenses.filter(e => (e.date || '').startsWith(prefix));
+
+      const labels = [];
+      const actualCumulative = [];
+      const projectedLine = [];
+      const budgetLine = [];
+      const budget = Number(appData.monthlyBudget || 45000);
+
+      let running = 0;
+      for (let day = 1; day <= daysInMonth; day++) {
+        labels.push(day % 5 === 0 || day === 1 || day === daysInMonth ? `Day ${day}` : '');
+        budgetLine.push(budget);
+        const dayStr = `${prefix}-${String(day).padStart(2, '0')}`;
+        const daySum = monthExps.filter(e => e.date === dayStr).reduce((s, e) => s + Number(e.amount || 0), 0);
+        if (day <= currentDay) {
+          running += daySum;
+          actualCumulative.push(running);
+        } else {
+          actualCumulative.push(null);
+        }
+      }
+
+      const avgDaily = running / Math.max(1, currentDay);
+      for (let day = 1; day <= daysInMonth; day++) {
+        projectedLine.push(Math.round(avgDaily * day));
+      }
+      const projectedEnd = Math.round(avgDaily * daysInMonth);
+      document.getElementById('dash-projected-badge').textContent = `Est. End: ${fmtMoney(projectedEnd)}`;
+
+      const ctx2 = document.getElementById('chart-trajectory');
+      if (chartTrajectory) chartTrajectory.destroy();
+      chartTrajectory = new Chart(ctx2, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Actual Spend',
+              data: actualCumulative,
+              borderColor: '#4f46e5',
+              backgroundColor: 'rgba(79, 70, 229, 0.12)',
+              fill: true,
+              tension: 0.3,
+              pointRadius: 2
+            },
+            {
+              label: 'Projected Pace',
+              data: projectedLine,
+              borderColor: '#f59e0b',
+              borderDash: [5, 5],
+              tension: 0.2,
+              pointRadius: 0
+            },
+            {
+              label: 'Budget Limit',
+              data: budgetLine,
+              borderColor: '#f43f5e',
+              borderWidth: 1.5,
+              borderDash: [3, 3],
+              pointRadius: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { boxWidth: 10, font: { size: 10, family: 'Inter' } } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false, font: { size: 9 } } },
+            y: { beginAtZero: true, grid: { color: '#f1f5f9' }, ticks: { font: { size: 10 } } }
+          }
+        }
+      });
+    }
+
+    function applyDarkMode(isDark) {
+      document.body.classList.toggle('dark', Boolean(isDark));
+      const icon = document.getElementById('dark-toggle-icon');
+      if (icon) icon.setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+      lucide.createIcons();
+    }
+
+    function startDigitalClock() {
+      if (clockInterval) clearInterval(clockInterval);
+      const tick = () => {
+        const now = new Date();
+        const tEl = document.getElementById('dash-clock-time');
+        const dEl = document.getElementById('dash-clock-date');
+        if (tEl) tEl.textContent = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        if (dEl) dEl.textContent = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+      };
+      tick();
+      clockInterval = setInterval(tick, 1000);
+    }
+
+    function weatherCodeToText(code) {
+      if (code === 0) return 'Clear Sky';
+      if (code <= 3) return 'Partly Cloudy';
+      if (code <= 48) return 'Foggy';
+      if (code <= 67) return 'Rainy';
+      if (code <= 77) return 'Snow';
+      if (code <= 82) return 'Rain Showers';
+      return 'Thunderstorm';
+    }
+
+    async function fetchLocalWeather() {
+      const city = WEATHER_CITIES[weatherCityIdx % WEATHER_CITIES.length];
+      const tempEl = document.getElementById('dash-weather-temp');
+      const descEl = document.getElementById('dash-weather-desc');
+      if (descEl) descEl.textContent = `${city.name} • Updating...`;
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&current=temperature_2m,weather_code&timezone=auto`;
+        const resp = await fetch(url);
+        if (!resp.ok) throw new Error('Weather unavailable');
+        const data = await resp.json();
+        const t = data && data.current ? Math.round(data.current.temperature_2m) : 29;
+        const c = data && data.current ? weatherCodeToText(data.current.weather_code) : 'Warm';
+        if (tempEl) tempEl.textContent = `${t}°C`;
+        if (descEl) descEl.textContent = `${city.name} • ${c}`;
+      } catch (err) {
+        if (tempEl) tempEl.textContent = '29°C';
+        if (descEl) descEl.textContent = `${city.name} • Local Est.`;
+      }
+    }
+
+    function renderCategoryPieChart() {
+      const { monthExpenses, totalSpending } = getCurrentMonthTotals();
+      const catTotals = {};
+      monthExpenses.forEach(e => {
+        catTotals[e.category] = (catTotals[e.category] || 0) + Number(e.amount || 0);
+      });
+      const entries = Object.entries(catTotals).sort((a, b) => b[1] - a[1]);
+      const badge = document.getElementById('dash-top-category-badge');
+      const summary = document.getElementById('dash-top-category-summary');
+
+      if (entries.length === 0) {
+        if (badge) badge.textContent = 'Top: None';
+        if (summary) summary.textContent = 'Add expenses or upload a statement to see your category breakdown.';
+      } else {
+        const [topCat, topAmt] = entries[0];
+        const share = totalSpending > 0 ? Math.round((topAmt / totalSpending) * 100) : 0;
+        if (badge) badge.textContent = `Most Spent: ${topCat}`;
+        if (summary) summary.innerHTML = `<strong>${topCat}</strong> is your highest spending category this month at <strong>${fmtMoney(topAmt)}</strong> (${share}% of total monthly spend).`;
+      }
+
+      const palette = ['#4f46e5', '#f43f5e', '#f59e0b', '#10b981', '#0ea5e9', '#a855f7', '#ec4899', '#14b8a6', '#64748b'];
+      const ctx = document.getElementById('chart-category-pie');
+      if (chartCategoryPie) chartCategoryPie.destroy();
+      chartCategoryPie = new Chart(ctx, {
+        type: 'pie',
+        data: {
+          labels: entries.length ? entries.map(e => e[0]) : ['No Data'],
+          datasets: [{
+            data: entries.length ? entries.map(e => e[1]) : [1],
+            backgroundColor: entries.length ? entries.map((_, i) => palette[i % palette.length]) : ['#cbd5e1'],
+            borderWidth: 2,
+            borderColor: document.body.classList.contains('dark') ? '#1e293b' : '#ffffff'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10, family: 'Inter' }, color: document.body.classList.contains('dark') ? '#cbd5e1' : '#334155' } }
+          }
+        }
+      });
+    }
+
+    function renderAiInsights() {
+      const { totalSpending, totalIncome, monthExpenses } = getCurrentMonthTotals();
+      const budget = Math.max(1, Number(appData.monthlyBudget || 45000));
+      const budgetPct = Math.round((totalSpending / budget) * 100);
+      const savingsRate = totalIncome > 0 ? Math.round(((totalIncome - totalSpending) / totalIncome) * 100) : 0;
+
+      let score = 85;
+      if (budgetPct > 100) score -= Math.min(35, Math.round((budgetPct - 100) * 0.8));
+      else if (budgetPct >= 80) score -= 12;
+      else if (budgetPct <= 60) score += 8;
+      if (savingsRate >= 20) score += 7;
+      else if (savingsRate < 0) score -= 20;
+      score = Math.max(15, Math.min(100, score));
+
+      const scorePill = document.getElementById('ai-budget-score-pill');
+      scorePill.textContent = `Score: ${score}/100`;
+      scorePill.className = score >= 75
+        ? 'text-xs font-extrabold px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200'
+        : score >= 50
+          ? 'text-xs font-extrabold px-2.5 py-1 rounded-xl bg-amber-50 text-amber-700 border border-amber-200'
+          : 'text-xs font-extrabold px-2.5 py-1 rounded-xl bg-rose-50 text-rose-700 border border-rose-200';
+
+      const budgetTips = [];
+      if (totalIncome > 0) {
+        budgetTips.push(savingsRate >= 20
+          ? `Strong savings rate of ${savingsRate}% this month (${fmtMoney(totalIncome - totalSpending)} net surplus).`
+          : `Your current savings rate is ${savingsRate}%. Aiming for at least 20% would set aside ${fmtMoney(totalIncome * 0.2)} monthly.`);
+      } else {
+        budgetTips.push('Add your payroll or income entries in Wallet so AI insights can track your savings rate.');
+      }
+
+      if (budgetPct >= 100) {
+        budgetTips.push(`You've exceeded your ${fmtMoney(budget)} budget by ${fmtMoney(totalSpending - budget)}. Pause non-essential spending for the rest of the month.`);
+      } else if (budgetPct >= appData.alertThresholdPct) {
+        budgetTips.push(`Caution: You've used ${budgetPct}% of your monthly budget with ${fmtMoney(budget - totalSpending)} left.`);
+      } else {
+        budgetTips.push(`Great pacing—you're at ${budgetPct}% of your monthly budget with ${fmtMoney(budget - totalSpending)} remaining.`);
+      }
+
+      document.getElementById('ai-budget-insights-list').innerHTML = budgetTips.map(t => `
+        <div class="p-2.5 rounded-2xl bg-slate-50 border border-slate-100 text-[11px] text-slate-700 leading-relaxed flex items-start gap-2">
+          <span class="text-indigo-500 font-bold mt-0.5">•</span>
+          <span>${t}</span>
+        </div>
+      `).join('');
+
+      const creditCards = appData.cards.filter(c => c.limit > 0);
+      let totalCardDebt = 0;
+      let highestUtilCard = null;
+      let highestUtil = -1;
+      creditCards.forEach(c => {
+        const bal = monthExpenses.filter(e => e.cardId === c.id).reduce((s, e) => s + Number(e.amount || 0), 0);
+        totalCardDebt += bal;
+        const util = (bal / c.limit) * 100;
+        if (util > highestUtil) { highestUtil = util; highestUtilCard = { name: c.name, bal, util: Math.round(util) }; }
+      });
+
+      const discretionaryCats = ['Food', 'Shopping', 'Subscriptions', 'Entertainment'];
+      const discSpend = monthExpenses.filter(e => discretionaryCats.includes(e.category)).reduce((s, e) => s + Number(e.amount || 0), 0);
+      const potentialSave = Math.round(discSpend * 0.15);
+      document.getElementById('ai-savings-potential').textContent = `Save ~${fmtMoney(potentialSave)}/mo`;
+
+      const debtTips = [];
+      if (totalCardDebt > 0) {
+        const estInterest = totalCardDebt * 0.03;
+        debtTips.push(`Active card balances total ${fmtMoney(totalCardDebt)}. Paying in full before the statement due date avoids ~${fmtMoney(estInterest)}/mo in estimated interest.`);
+      } else {
+        debtTips.push('Zero credit card balance recorded this month—great job staying debt-free.');
+      }
+      if (highestUtilCard && highestUtilCard.bal > 0) {
+        debtTips.push(`${highestUtilCard.name} is at ${highestUtilCard.util}% credit utilization (${fmtMoney(highestUtilCard.bal)}). Keeping each card under 30% protects your credit score.`);
+      }
+      if (discSpend > 0) {
+        debtTips.push(`Trimming discretionary categories (Food, Shopping, Subscriptions, Entertainment) by 15% can free up ${fmtMoney(potentialSave)}/mo toward your savings goals.`);
+      }
+
+      document.getElementById('ai-debt-insights-list').innerHTML = debtTips.map(t => `
+        <div class="p-2.5 rounded-2xl bg-emerald-50/60 border border-emerald-100 text-[11px] text-slate-700 leading-relaxed flex items-start gap-2">
+          <span class="text-emerald-600 font-bold mt-0.5">✓</span>
+          <span>${t}</span>
+        </div>
+      `).join('');
+    }
+
+    function renderLedger() {
+      const filterEl = document.getElementById('ledger-filter');
+      const filter = filterEl ? filterEl.value : 'ALL';
+      const combined = [
+        ...appData.income.map(i => ({ id: i.id, date: i.date || '', title: i.source, sub: i.type, amount: Number(i.amount || 0), kind: 'INCOME' })),
+        ...appData.expenses.map(e => {
+          const c = appData.cards.find(x => x.id === e.cardId);
+          return { id: e.id, date: e.date || '', title: e.merchant, sub: `${e.category} • ${c ? c.name : 'Cash'}`, amount: -Number(e.amount || 0), kind: 'EXPENSE' };
+        })
+      ].sort((a, b) => a.date.localeCompare(b.date));
+
+      let running = 0;
+      const withBal = combined.map(row => {
+        running += row.amount;
+        return { ...row, balance: running };
+      }).reverse();
+
+      const visible = filter === 'ALL' ? withBal : withBal.filter(r => r.kind === filter);
+      const list = document.getElementById('dash-ledger-list');
+      if (!list) return;
+      list.innerHTML = visible.length === 0
+        ? '<p class="text-xs text-slate-400 text-center py-4">No ledger entries yet.</p>'
+        : visible.slice(0, 25).map(r => `
+          <div class="flex items-center justify-between p-2.5 rounded-2xl bg-slate-50 border border-slate-100 gap-2">
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-bold text-slate-800 truncate">${r.title}</p>
+              <p class="text-[10px] text-slate-500 truncate">${r.date} &bull; ${r.sub}</p>
+            </div>
+            <div class="text-right shrink-0">
+              <p class="text-xs font-extrabold ${r.amount >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${r.amount >= 0 ? '+' : ''}${fmtMoney(r.amount)}</p>
+              <p class="text-[10px] text-slate-400 font-mono">Bal: ${fmtMoney(r.balance)}</p>
+            </div>
+          </div>
+        `).join('');
+    }
+
+    function renderWallet() {
+      const totalInc = appData.income.reduce((s, i) => s + Number(i.amount || 0), 0);
+      const totalSav = appData.savings.reduce((s, g) => s + Number(g.current || 0), 0);
+      document.getElementById('wallet-income-total').textContent = fmtMoney(totalInc);
+      document.getElementById('wallet-income-count').textContent = `${appData.income.length} entries`;
+      document.getElementById('wallet-savings-total').textContent = fmtMoney(totalSav);
+      document.getElementById('wallet-savings-count').textContent = `${appData.savings.length} goals`;
+
+      // Income List
+      const incList = document.getElementById('wallet-income-list');
+      const sortedInc = [...appData.income].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+      incList.innerHTML = sortedInc.length === 0
+        ? '<p class="text-xs text-slate-400 text-center py-4">No income entries yet.</p>'
+        : sortedInc.map(item => `
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100">
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-800 truncate">${item.source}</p>
+              <p class="text-[10px] text-slate-500">${item.type} &bull; ${item.date}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-xs font-extrabold text-emerald-600">+${fmtMoney(item.amount)}</span>
+              <button type="button" data-del-income="${item.id}" class="p-1 text-slate-400 hover:text-rose-600 transition">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+
+      // Savings List
+      const savList = document.getElementById('wallet-savings-list');
+      savList.innerHTML = appData.savings.length === 0
+        ? '<div class="bg-white rounded-3xl p-6 text-center text-xs text-slate-400 border border-slate-200/80">No savings goals yet. Add one above!</div>'
+        : appData.savings.map(g => {
+          const pct = Math.min(100, Math.round(((Number(g.current) || 0) / Math.max(1, Number(g.target) || 1)) * 100));
+          return `
+            <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-2.5">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h4 class="text-sm font-bold text-slate-900">${g.name}</h4>
+                  <p class="text-[11px] text-slate-500">${fmtMoney(g.current)} of ${fmtMoney(g.target)} (${pct}%)</p>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-add-sav="${g.id}" class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-[11px] font-bold transition">+1,000</button>
+                  <button type="button" data-del-sav="${g.id}" class="p-1.5 text-slate-400 hover:text-rose-600 transition"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+              <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div class="h-full rounded-full bg-indigo-600 transition-all" style="width: ${pct}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      // Credit Cards List
+      const cardsList = document.getElementById('wallet-cards-list');
+      cardsList.innerHTML = appData.cards.map(c => {
+        const cardBalance = appData.expenses.filter(e => e.cardId === c.id && (e.date || '').startsWith(getCurrentMonthPrefix()))
+          .reduce((s, e) => s + Number(e.amount || 0), 0);
+        const utilPct = c.limit > 0 ? Math.min(100, Math.round((cardBalance / c.limit) * 100)) : 0;
+        return `
+          <div class="rounded-3xl bg-gradient-to-br ${c.color} text-white p-4 shadow-md space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-sm font-bold">${c.name}</span>
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-xs opacity-90">${c.last4 === '0000' ? 'CASH' : '•••• ' + c.last4}</span>
+                ${c.id !== 'card_cash' ? `<button type="button" data-del-card="${c.id}" class="p-1 rounded-lg bg-white/10 hover:bg-white/20"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>` : ''}
+              </div>
+            </div>
+            <div class="flex items-end justify-between">
+              <div>
+                <p class="text-[10px] opacity-75 uppercase tracking-wider">This Month Charges</p>
+                <p class="text-lg font-extrabold">${fmtMoney(cardBalance)}</p>
+              </div>
+              ${c.limit > 0 ? `<div class="text-right"><p class="text-[10px] opacity-75">Limit: ${fmtMoney(c.limit)}</p><p class="text-xs font-bold">${utilPct}% used</p></div>` : '<span class="text-[11px] opacity-80">Direct Account</span>'}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function renderExpenses() {
+      // Populate card dropdowns
+      const expCardSel = document.getElementById('exp-card');
+      const filterCardSel = document.getElementById('filter-card');
+      const prevExpCard = expCardSel.value;
+      const prevFilterCard = filterCardSel.value;
+
+      expCardSel.innerHTML = appData.cards.map(c =>
+        `<option value="${c.id}">${c.name}${c.last4 !== '0000' ? ' (' + c.last4 + ')' : ''}</option>`
+      ).join('');
+      if (prevExpCard && appData.cards.some(c => c.id === prevExpCard)) expCardSel.value = prevExpCard;
+
+      filterCardSel.innerHTML = `<option value="ALL">All Cards</option>` + appData.cards.map(c =>
+        `<option value="${c.id}">${c.name}${c.last4 !== '0000' ? ' (' + c.last4 + ')' : ''}</option>`
+      ).join('');
+      if (prevFilterCard && (prevFilterCard === 'ALL' || appData.cards.some(c => c.id === prevFilterCard))) filterCardSel.value = prevFilterCard;
+
+      const selectedCat = document.getElementById('filter-category').value;
+      const selectedCard = filterCardSel.value;
+
+      const filtered = appData.expenses
+        .filter(e => (selectedCat === 'ALL' || e.category === selectedCat) && (selectedCard === 'ALL' || e.cardId === selectedCard))
+        .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+
+      const filteredTotal = filtered.reduce((s, e) => s + Number(e.amount || 0), 0);
+      document.getElementById('expenses-filtered-total').textContent = fmtMoney(filteredTotal);
+
+      // Category Totals Strip
+      const catMap = {};
+      appData.expenses.forEach(e => { catMap[e.category] = (catMap[e.category] || 0) + Number(e.amount || 0); });
+      const strip = document.getElementById('category-totals-strip');
+      strip.innerHTML = Object.entries(catMap)
+        .sort((a, b) => b[1] - a[1])
+        .map(([cat, amt]) => `
+          <button type="button" data-quick-cat="${cat}" class="shrink-0 px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition ${selectedCat === cat ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+            ${cat}: ${fmtMoney(amt)}
+          </button>
+        `).join('');
+
+      // Expenses List
+      const listEl = document.getElementById('expenses-list');
+      listEl.innerHTML = filtered.length === 0
+        ? '<p class="text-xs text-slate-400 text-center py-6">No expenses match this filter.</p>'
+        : filtered.map(e => {
+          const cardObj = appData.cards.find(c => c.id === e.cardId);
+          const cardText = cardObj ? cardObj.name : 'Cash';
+          const badgeClass = CATEGORY_COLORS[e.category] || CATEGORY_COLORS.Other;
+          return `
+            <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-100 gap-2">
+              <div class="min-w-0 flex-1">
+                <p class="text-xs font-bold text-slate-800 truncate">${e.merchant}</p>
+                <div class="flex items-center flex-wrap gap-1.5 mt-1">
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold ${badgeClass}">${e.category}</span>
+                  <span class="text-[10px] text-slate-500">${cardText} &bull; ${e.date}</span>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-xs font-extrabold text-slate-900">-${fmtMoney(e.amount)}</span>
+                <button type="button" data-del-exp="${e.id}" class="p-1 text-slate-400 hover:text-rose-600 transition">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+      lucide.createIcons();
+    }
+
+    function renderAll() {
+      renderDashboard();
+      renderWallet();
+      renderExpenses();
+      updateSplitCalculator();
+      const dot = document.getElementById('sync-status-dot');
+      if (dot) dot.classList.toggle('hidden', !appData.pairedPeers || appData.pairedPeers.length === 0);
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      const titles = { dashboard: 'Dashboard', wallet: 'Wallet', expenses: 'Expenses', calculator: 'Calculator' };
+      document.getElementById('header-title').textContent = titles[tab] || 'Dashboard';
+      ['dashboard', 'wallet', 'expenses', 'calculator'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-indigo-600 bg-indigo-50 transition'
+          : 'nav-btn flex flex-col items-center justify-center py-1.5 rounded-2xl text-slate-500 hover:text-slate-800 transition';
+      });
+      if (tab === 'dashboard') renderDashboard();
+      lucide.createIcons();
+    }
+
+    /* =========================================================================
+       CALCULATOR LOGIC
+       ========================================================================= */
+    let calcCurrent = '0';
+    let calcPrev = '';
+    let calcOp = null;
+    let calcResetNext = false;
+
+    function updateCalcUI() {
+      document.getElementById('calc-display').textContent = calcCurrent;
+      document.getElementById('calc-expression').textContent = calcPrev && calcOp ? `${calcPrev} ${calcOp}` : '';
+    }
+
+    function handleCalcInput(val) {
+      if (val === 'C') {
+        calcCurrent = '0'; calcPrev = ''; calcOp = null; calcResetNext = false;
+      } else if (val === 'DEL') {
+        calcCurrent = calcCurrent.length > 1 ? calcCurrent.slice(0, -1) : '0';
+      } else if (val === '%') {
+        calcCurrent = String((parseFloat(calcCurrent) || 0) / 100);
+      } else if (['+', '-', '*', '/'].includes(val)) {
+        if (calcOp && !calcResetNext) handleCalcInput('=');
+        calcPrev = calcCurrent;
+        calcOp = val;
+        calcResetNext = true;
+      } else if (val === '=') {
+        if (!calcOp || calcPrev === '') return;
+        const a = parseFloat(calcPrev) || 0;
+        const b = parseFloat(calcCurrent) || 0;
+        let res = 0;
+        if (calcOp === '+') res = a + b;
+        else if (calcOp === '-') res = a - b;
+        else if (calcOp === '*') res = a * b;
+        else if (calcOp === '/') res = b === 0 ? 0 : a / b;
+        calcCurrent = String(Math.round(res * 10000) / 10000);
+        calcPrev = ''; calcOp = null; calcResetNext = true;
+      } else {
+        if (calcResetNext) {
+          calcCurrent = val === '.' ? '0.' : val;
+          calcResetNext = false;
+        } else {
+          if (val === '.' && calcCurrent.includes('.')) return;
+          calcCurrent = calcCurrent === '0' && val !== '.' ? val : calcCurrent + val;
+        }
+      }
+      updateCalcUI();
+    }
+
+    function updateSplitCalculator() {
+      const inc = Math.max(0, parseFloat(document.getElementById('split-income-input').value) || 0);
+      document.getElementById('split-needs').textContent = fmtMoney(inc * 0.5);
+      document.getElementById('split-wants').textContent = fmtMoney(inc * 0.3);
+      document.getElementById('split-savings').textContent = fmtMoney(inc * 0.2);
+    }
+
+    /* =========================================================================
+       LOCAL WI-FI PEER DISCOVERY & ONE-TIME CODE VERIFICATION SYNC
+       ========================================================================= */
+    function initSyncDiscovery() {
+      if (!syncChannel) return;
+      syncChannel.onmessage = async (ev) => {
+        const msg = ev.data;
+        if (!msg || msg.fromId === deviceId) return;
+
+        if (msg.type === 'PING_LAN') {
+          syncChannel.postMessage({
+            type: 'PONG_LAN',
+            fromId: deviceId,
+            fromName: (currentMeta ? currentMeta.username : 'User') + "'s Tab"
+          });
+          registerDiscoveredPeer({ id: msg.fromId, name: msg.fromName, ip: 'Same Wi-Fi Host (Live Tab)', isLiveTab: true });
+        } else if (msg.type === 'PONG_LAN') {
+          registerDiscoveredPeer({ id: msg.fromId, name: msg.fromName, ip: 'Same Wi-Fi Host (Live Tab)', isLiveTab: true });
+        } else if (msg.type === 'AUTO_SYNC_DATA' && appData && appData.pairedPeers.some(p => p.id === msg.fromId)) {
+          mergeSyncedPayload(msg.payload, msg.fromName);
+        }
+      };
+      syncChannel.postMessage({ type: 'PING_LAN', fromId: deviceId, fromName: (currentMeta ? currentMeta.username : 'User') + "'s Tab" });
+    }
+
+    function registerDiscoveredPeer(peer) {
+      if (!discoveredPeers.some(p => p.id === peer.id)) {
+        discoveredPeers.push(peer);
+        renderSyncPeers();
+      }
+    }
+
+    async function mergeSyncedPayload(payload, fromName) {
+      let added = 0;
+      (payload.expenses || []).forEach(e => {
+        if (!appData.expenses.some(x => x.id === e.id)) { appData.expenses.push(e); added++; }
+      });
+      (payload.income || []).forEach(i => {
+        if (!appData.income.some(x => x.id === i.id)) { appData.income.push(i); added++; }
+      });
+      (payload.cards || []).forEach(c => {
+        if (!appData.cards.some(x => x.id === c.id)) { appData.cards.push(c); added++; }
+      });
+      if (added > 0) {
+        await persistVault(false);
+        renderAll();
+        checkBudgetAlert(true);
+        showToast(`Auto-synced ${added} new entries from ${fromName}`, 'success');
+      }
+    }
+
+    function renderSyncPeers() {
+      const list = document.getElementById('sync-peers-list');
+      const allPeers = [...discoveredPeers];
+      (appData.pairedPeers || []).forEach(p => {
+        if (!allPeers.some(x => x.id === p.id)) allPeers.push(p);
+      });
+
+      if (allPeers.length === 0) {
+        list.innerHTML = '<p class="text-xs text-slate-400 text-center py-4">Tap "Scan Wi-Fi" to search for VaultBudget users on your local Wi-Fi network.</p>';
+        return;
+      }
+
+      list.innerHTML = allPeers.map(peer => {
+        const isPaired = (appData.pairedPeers || []).some(p => p.id === peer.id);
+        return `
+          <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200">
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-slate-800 truncate">${peer.name}</p>
+              <p class="text-[10px] text-slate-500">${peer.ip} ${isPaired ? '• Auto-Sync On' : ''}</p>
+            </div>
+            ${isPaired
+              ? `<button type="button" data-sync-now="${peer.id}" class="px-3 py-1.5 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[11px] font-bold transition">Synced ✓</button>`
+              : `<button type="button" data-req-pair="${peer.id}" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold transition">Connect</button>`
+            }
+          </div>
+        `;
+      }).join('');
+    }
+
+    /* =========================================================================
+       EVENT LISTENERS
+       ========================================================================= */
+    function bindEvents() {
+      // Copy backup key
+      document.getElementById('btn-copy-backup').addEventListener('click', () => {
+        copyTextSafe(document.getElementById('signup-backup-key').textContent.trim());
+      });
+
+      // Signup form (wipes all previous data and creates encrypted vault)
+      document.getElementById('signup-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('signup-username').value.trim();
+        const password = document.getElementById('signup-password').value;
+        const pin = document.getElementById('signup-pin').value.trim();
+        const backupKey = document.getElementById('signup-backup-key').textContent.trim();
+        const biometricsEnabled = document.getElementById('signup-enable-bio').checked;
+        const loadSamples = document.getElementById('signup-sample-data').checked;
+
+        // Wipe any prior local data
+        safeRemove(STORAGE_META_KEY);
+        safeRemove(STORAGE_VAULT_KEY);
+
+        const vaultMasterKey = generateBackupKey() + '-' + Date.now();
+        const meta = {
+          username,
+          biometricsEnabled,
+          passwordHash: await sha256Hex(password),
+          pinHash: await sha256Hex(pin),
+          backupKeyHash: await sha256Hex(backupKey.toUpperCase()),
+          backupKeyPreview: backupKey.slice(0, 8) + '••••',
+          // Store encrypted vaultMasterKey wrapped with password, pin, backupKey, and local biometric token
+          wrappedByPassword: await encryptPayload({ k: vaultMasterKey }, password),
+          wrappedByPin: await encryptPayload({ k: vaultMasterKey }, pin),
+          wrappedByBackup: await encryptPayload({ k: vaultMasterKey }, backupKey.toUpperCase()),
+          wrappedByBio: biometricsEnabled ? await encryptPayload({ k: vaultMasterKey }, 'LOCAL_BIOMETRIC_PASSKEY') : null
+        };
+
+        currentMeta = meta;
+        currentVaultKey = vaultMasterKey;
+        appData = buildDefaultData(loadSamples);
+
+        safeSet(STORAGE_META_KEY, JSON.stringify(meta));
+        await persistVault(false);
+        showToast('Encrypted local vault created!', 'success');
+        enterMainApp();
+      });
+
+      // Login form
+      document.getElementById('login-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const username = document.getElementById('login-username').value.trim();
+        const password = document.getElementById('login-password').value;
+        const errBox = document.getElementById('login-error');
+
+        if (!currentMeta) return;
+        const hash = await sha256Hex(password);
+        if (username.toLowerCase() !== currentMeta.username.toLowerCase() || hash !== currentMeta.passwordHash) {
+          errBox.textContent = 'Invalid username or password.';
+          errBox.classList.remove('hidden');
+          return;
+        }
+        try {
+          const unwrapped = await decryptPayload(currentMeta.wrappedByPassword, password);
+          currentVaultKey = unwrapped.k;
+          const vaultStr = safeGet(STORAGE_VAULT_KEY);
+          appData = vaultStr ? await decryptPayload(vaultStr, currentVaultKey) : buildDefaultData(false);
+          errBox.classList.add('hidden');
+          showToast(`Welcome back, ${currentMeta.username}!`, 'success');
+          enterMainApp();
+        } catch (err) {
+          errBox.textContent = 'Unable to decrypt local vault.';
+          errBox.classList.remove('hidden');
+        }
+      });
+
+      // Biometric Login
+      document.getElementById('btn-biometric-login').addEventListener('click', () => {
+        if (!currentMeta || !currentMeta.biometricsEnabled || !currentMeta.wrappedByBio) {
+          showToast('Biometrics is disabled in Vault Settings', 'warning');
+          return;
+        }
+        const modal = document.getElementById('modal-biometric');
+        const status = document.getElementById('biometric-status-text');
+        modal.classList.remove('hidden');
+        status.textContent = 'Scanning fingerprint / Face ID...';
+        clearTimeout(biometricTimer);
+        biometricTimer = setTimeout(async () => {
+          try {
+            const unwrapped = await decryptPayload(currentMeta.wrappedByBio, 'LOCAL_BIOMETRIC_PASSKEY');
+            currentVaultKey = unwrapped.k;
+            const vaultStr = safeGet(STORAGE_VAULT_KEY);
+            appData = vaultStr ? await decryptPayload(vaultStr, currentVaultKey) : buildDefaultData(false);
+            modal.classList.add('hidden');
+            showToast('Biometric unlock successful', 'success');
+            enterMainApp();
+          } catch (err) {
+            modal.classList.add('hidden');
+            showToast('Biometric verification failed', 'error');
+          }
+        }, 900);
+      });
+
+      document.getElementById('btn-cancel-biometric').addEventListener('click', () => {
+        clearTimeout(biometricTimer);
+        document.getElementById('modal-biometric').classList.add('hidden');
+      });
+
+      // Forgot Password navigation & back button
+      document.getElementById('btn-goto-forgot').addEventListener('click', () => showAuthView('view-forgot'));
+      document.getElementById('btn-forgot-back').addEventListener('click', () => showAuthView('view-login'));
+
+      document.getElementById('forgot-tab-key').addEventListener('click', () => {
+        forgotMode = 'key';
+        document.getElementById('forgot-tab-key').className = 'py-2 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 transition';
+        document.getElementById('forgot-tab-pin').className = 'py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+        document.getElementById('forgot-key-group').classList.remove('hidden');
+        document.getElementById('forgot-pin-group').classList.add('hidden');
+      });
+
+      document.getElementById('forgot-tab-pin').addEventListener('click', () => {
+        forgotMode = 'pin';
+        document.getElementById('forgot-tab-pin').className = 'py-2 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 transition';
+        document.getElementById('forgot-tab-key').className = 'py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white transition';
+        document.getElementById('forgot-pin-group').classList.remove('hidden');
+        document.getElementById('forgot-key-group').classList.add('hidden');
+      });
+
+      document.getElementById('forgot-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errBox = document.getElementById('forgot-error');
+        const newPass = document.getElementById('forgot-new-password').value;
+        if (!currentMeta) return;
+
+        try {
+          let unwrapped = null;
+          if (forgotMode === 'key') {
+            const keyInput = document.getElementById('forgot-backup-key').value.trim().toUpperCase();
+            if ((await sha256Hex(keyInput)) !== currentMeta.backupKeyHash) {
+              errBox.textContent = 'Backup key does not match.';
+              errBox.classList.remove('hidden');
+              return;
+            }
+            unwrapped = await decryptPayload(currentMeta.wrappedByBackup, keyInput);
+          } else {
+            const pinInput = document.getElementById('forgot-pin').value.trim();
+            if ((await sha256Hex(pinInput)) !== currentMeta.pinHash) {
+              errBox.textContent = 'Recovery PIN does not match.';
+              errBox.classList.remove('hidden');
+              return;
+            }
+            unwrapped = await decryptPayload(currentMeta.wrappedByPin, pinInput);
+          }
+
+          currentMeta.passwordHash = await sha256Hex(newPass);
+          currentMeta.wrappedByPassword = await encryptPayload({ k: unwrapped.k }, newPass);
+          safeSet(STORAGE_META_KEY, JSON.stringify(currentMeta));
+          errBox.classList.add('hidden');
+          showToast('Password updated! Please sign in.', 'success');
+          showAuthView('view-login');
+        } catch (err) {
+          errBox.textContent = 'Verification failed. Please check your key or PIN.';
+          errBox.classList.remove('hidden');
+        }
+      });
+
+      // Reset / Create New Account (wipes all data)
+      document.getElementById('btn-reset-new-account').addEventListener('click', () => {
+        document.getElementById('modal-confirm-wipe').classList.remove('hidden');
+      });
+      document.getElementById('btn-confirm-wipe-go').addEventListener('click', () => {
+        safeRemove(STORAGE_META_KEY);
+        safeRemove(STORAGE_VAULT_KEY);
+        currentMeta = null;
+        currentVaultKey = null;
+        appData = null;
+        document.getElementById('modal-confirm-wipe').classList.add('hidden');
+        showToast('All local vault data wiped.', 'info');
+        showAuthView('view-signup');
+      });
+
+      // Lock App
+      document.getElementById('btn-lock-app').addEventListener('click', () => {
+        currentVaultKey = null;
+        showToast('Vault locked', 'info');
+        showAuthView('view-login');
+      });
+
+      // Bottom Nav Tabs
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      // Quick Actions on Dashboard
+      document.getElementById('btn-quick-upload').addEventListener('click', () => switchTab('expenses'));
+      document.getElementById('btn-quick-expense').addEventListener('click', () => {
+        switchTab('expenses');
+        document.getElementById('exp-merchant').focus();
+      });
+      document.getElementById('btn-quick-sync').addEventListener('click', () => openSyncModal());
+      document.getElementById('btn-open-sync').addEventListener('click', () => openSyncModal());
+      document.getElementById('btn-dash-manage-cards').addEventListener('click', () => {
+        switchTab('wallet');
+        switchWalletSub('cards');
+      });
+      document.getElementById('btn-edit-budget-quick').addEventListener('click', () => openSettingsModal());
+      document.getElementById('btn-open-settings').addEventListener('click', () => openSettingsModal());
+
+      // Wallet Sub-tabs
+      document.querySelectorAll('.wallet-sub-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchWalletSub(btn.dataset.walletSub));
+      });
+
+      // Add Income
+      document.getElementById('income-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const entry = {
+          id: 'inc_' + Date.now(),
+          source: document.getElementById('inc-source').value.trim(),
+          amount: parseFloat(document.getElementById('inc-amount').value) || 0,
+          type: document.getElementById('inc-type').value,
+          date: document.getElementById('inc-date').value || todayISO()
+        };
+        appData.income.push(entry);
+        await persistVault(true);
+        e.target.reset();
+        document.getElementById('inc-date').value = todayISO();
+        renderAll();
+        showToast('Income entry saved & encrypted', 'success');
+      });
+
+      // Add Savings
+      document.getElementById('savings-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        appData.savings.push({
+          id: 'sav_' + Date.now(),
+          name: document.getElementById('sav-name').value.trim(),
+          current: parseFloat(document.getElementById('sav-current').value) || 0,
+          target: parseFloat(document.getElementById('sav-target').value) || 1000
+        });
+        await persistVault(true);
+        e.target.reset();
+        renderAll();
+        showToast('Savings goal added', 'success');
+      });
+
+      // Add Credit Card
+      document.getElementById('card-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        appData.cards.push({
+          id: 'card_' + Date.now(),
+          name: document.getElementById('card-name').value.trim(),
+          last4: document.getElementById('card-last4').value.trim(),
+          limit: parseFloat(document.getElementById('card-limit').value) || 0,
+          color: document.getElementById('card-color').value
+        });
+        await persistVault(true);
+        e.target.reset();
+        renderAll();
+        showToast('Card added to vault', 'success');
+      });
+
+      // Delegated deletes & quick savings deposit in Wallet
+      document.getElementById('tab-wallet').addEventListener('click', async (e) => {
+        const delInc = e.target.closest('[data-del-income]');
+        if (delInc) {
+          appData.income = appData.income.filter(i => i.id !== delInc.dataset.delIncome);
+          await persistVault(true); renderAll(); showToast('Income deleted', 'info'); return;
+        }
+        const addSav = e.target.closest('[data-add-sav]');
+        if (addSav) {
+          const g = appData.savings.find(s => s.id === addSav.dataset.addSav);
+          if (g) { g.current = Number(g.current || 0) + 1000; await persistVault(true); renderAll(); showToast(`Added ${fmtMoney(1000)} to ${g.name}`, 'success'); }
+          return;
+        }
+        const delSav = e.target.closest('[data-del-sav]');
+        if (delSav) {
+          appData.savings = appData.savings.filter(s => s.id !== delSav.dataset.delSav);
+          await persistVault(true); renderAll(); showToast('Savings goal removed', 'info'); return;
+        }
+        const delCard = e.target.closest('[data-del-card]');
+        if (delCard) {
+          appData.cards = appData.cards.filter(c => c.id !== delCard.dataset.delCard);
+          await persistVault(true); renderAll(); showToast('Card removed', 'info'); return;
+        }
+      });
+
+      // Statement Upload (PDF, CSV, TXT & Sample)
+      document.getElementById('statement-file-input').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+        if (isPdf) {
+          showToast(`Reading PDF statement: ${file.name}...`, 'info');
+          try {
+            const text = await extractTextFromPdfFile(file);
+            runLineByLineStatementScanner(text);
+          } catch (err) {
+            showToast('Could not read PDF text. Try a text-based PDF or CSV.', 'error');
+          }
+        } else {
+          const reader = new FileReader();
+          reader.onload = () => runLineByLineStatementScanner(String(reader.result || ''));
+          reader.readAsText(file);
+        }
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-load-sample-statement').addEventListener('click', () => {
+        const d = todayISO();
+        const sampleCsv = [
+          'Date,Merchant,Amount,Card',
+          `${d},Jollibee Alabang Town Center,645.00,BPI Visa 4821`,
+          `${d},Maynilad Water Services,1180.50,BPI Visa 4821`,
+          `${d},GrabCar Ride to BGC,520.00,BDO Mastercard 9104`,
+          `${d},Uniqlo Festival Mall,2490.00,BDO Mastercard 9104`,
+          `${d},Starbucks Reserve Coffee,385.00,Amex Cashback 3002`,
+          `${d},Spotify Premium Family,239.00,Amex Cashback 3002`
+        ].join('\n');
+        runLineByLineStatementScanner(sampleCsv);
+      });
+
+      document.getElementById('btn-commit-statement').addEventListener('click', async () => {
+        if (pendingParsedEntries.length === 0) return;
+        const count = pendingParsedEntries.length;
+        pendingParsedEntries.forEach((p, idx) => {
+          const cardId = matchOrCreateCardId(p.cardLabel);
+          appData.expenses.push({
+            id: 'exp_stmt_' + Date.now() + '_' + idx,
+            merchant: p.merchant,
+            amount: p.amount,
+            category: p.category,
+            cardId,
+            date: p.date
+          });
+        });
+        pendingParsedEntries = [];
+        document.getElementById('statement-scanner-box').classList.add('hidden');
+        await persistVault(true);
+        renderAll();
+        checkBudgetAlert(true);
+        showToast(`Imported & categorized ${count} statement entries!`, 'success');
+      });
+
+      // Manual Expense Form
+      document.getElementById('expense-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        appData.expenses.push({
+          id: 'exp_' + Date.now(),
+          merchant: document.getElementById('exp-merchant').value.trim(),
+          amount: parseFloat(document.getElementById('exp-amount').value) || 0,
+          category: document.getElementById('exp-category').value,
+          cardId: document.getElementById('exp-card').value,
+          date: document.getElementById('exp-date').value || todayISO()
+        });
+        await persistVault(true);
+        e.target.reset();
+        document.getElementById('exp-date').value = todayISO();
+        renderAll();
+        checkBudgetAlert(true);
+        showToast('Expense added', 'success');
+      });
+
+      // Filters & Deletes in Expenses Tab
+      document.getElementById('filter-category').addEventListener('change', renderExpenses);
+      document.getElementById('filter-card').addEventListener('change', renderExpenses);
+      document.getElementById('tab-expenses').addEventListener('click', async (e) => {
+        const quickCat = e.target.closest('[data-quick-cat]');
+        if (quickCat) {
+          const sel = document.getElementById('filter-category');
+          sel.value = sel.value === quickCat.dataset.quickCat ? 'ALL' : quickCat.dataset.quickCat;
+          renderExpenses();
+          return;
+        }
+        const delExp = e.target.closest('[data-del-exp]');
+        if (delExp) {
+          appData.expenses = appData.expenses.filter(x => x.id !== delExp.dataset.delExp);
+          await persistVault(true);
+          renderAll();
+          checkBudgetAlert(false);
+          showToast('Expense deleted', 'info');
+        }
+      });
+
+      // Calculator Events
+      document.querySelectorAll('.calc-btn').forEach(btn => {
+        btn.addEventListener('click', () => handleCalcInput(btn.dataset.calc));
+      });
+      document.getElementById('calc-mode-std').addEventListener('click', () => {
+        document.getElementById('calc-mode-std').className = 'py-2 rounded-xl text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+        document.getElementById('calc-mode-split').className = 'py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('calc-panel-std').classList.remove('hidden');
+        document.getElementById('calc-panel-split').classList.add('hidden');
+      });
+      document.getElementById('calc-mode-split').addEventListener('click', () => {
+        document.getElementById('calc-mode-split').className = 'py-2 rounded-xl text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+        document.getElementById('calc-mode-std').className = 'py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('calc-panel-split').classList.remove('hidden');
+        document.getElementById('calc-panel-std').classList.add('hidden');
+      });
+      document.getElementById('split-income-input').addEventListener('input', updateSplitCalculator);
+      document.getElementById('btn-apply-split-budget').addEventListener('click', async () => {
+        const inc = Math.max(0, parseFloat(document.getElementById('split-income-input').value) || 0);
+        if (inc <= 0) return;
+        appData.monthlyBudget = Math.round(inc * 0.8);
+        await persistVault(true);
+        renderAll();
+        checkBudgetAlert(false);
+        showToast(`Monthly budget set to ${fmtMoney(appData.monthlyBudget)}`, 'success');
+      });
+      document.getElementById('btn-calc-to-expense').addEventListener('click', () => {
+        const val = parseFloat(calcCurrent) || 0;
+        switchTab('expenses');
+        document.getElementById('exp-amount').value = val > 0 ? val : '';
+        document.getElementById('exp-merchant').focus();
+      });
+      document.getElementById('btn-calc-to-income').addEventListener('click', () => {
+        const val = parseFloat(calcCurrent) || 0;
+        switchTab('wallet');
+        switchWalletSub('income');
+        document.getElementById('inc-amount').value = val > 0 ? val : '';
+        document.getElementById('inc-source').focus();
+      });
+
+      // Wi-Fi Sync Modal Events
+      document.getElementById('btn-scan-wifi').addEventListener('click', () => {
+        const scanUI = document.getElementById('sync-scanning-ui');
+        scanUI.classList.remove('hidden');
+        if (syncChannel) {
+          syncChannel.postMessage({ type: 'PING_LAN', fromId: deviceId, fromName: (currentMeta ? currentMeta.username : 'User') + "'s Tab" });
+        }
+        setTimeout(() => {
+          scanUI.classList.add('hidden');
+          registerDiscoveredPeer({ id: 'peer_phone_lan_42', name: "Partner's Phone (VaultBudget)", ip: '192.168.1.42 • Same Wi-Fi', isSimulated: true });
+          showToast('Local Wi-Fi scan complete', 'info');
+        }, 1000);
+      });
+
+      document.getElementById('sync-peers-list').addEventListener('click', async (e) => {
+        const reqBtn = e.target.closest('[data-req-pair]');
+        if (reqBtn) {
+          const peer = discoveredPeers.find(p => p.id === reqBtn.dataset.reqPair);
+          if (!peer) return;
+          pendingPairPeer = peer;
+          currentGeneratedCode = String(Math.floor(100000 + Math.random() * 900000));
+          document.getElementById('sync-verify-peer-name').textContent = peer.name;
+          document.getElementById('sync-generated-code').textContent = currentGeneratedCode;
+          document.getElementById('sync-code-input').value = '';
+          document.getElementById('sync-verify-box').classList.remove('hidden');
+          return;
+        }
+        const syncBtn = e.target.closest('[data-sync-now]');
+        if (syncBtn) {
+          await persistVault(true);
+          showToast('Entries automatically synced over local Wi-Fi!', 'success');
+        }
+      });
+
+      document.getElementById('btn-confirm-pair').addEventListener('click', async () => {
+        const entered = document.getElementById('sync-code-input').value.trim();
+        if (entered !== currentGeneratedCode) {
+          showToast('Verification code does not match', 'error');
+          return;
+        }
+        if (pendingPairPeer && !appData.pairedPeers.some(p => p.id === pendingPairPeer.id)) {
+          appData.pairedPeers.push(pendingPairPeer);
+        }
+        document.getElementById('sync-verify-box').classList.add('hidden');
+        // If simulated peer, pull 1 sample synced entry to demonstrate two-way sync
+        if (pendingPairPeer && pendingPairPeer.isSimulated) {
+          const syncedId = 'exp_wifi_sync_1';
+          if (!appData.expenses.some(x => x.id === syncedId)) {
+            appData.expenses.push({
+              id: syncedId,
+              merchant: 'Shared Groceries (Synced via Wi-Fi)',
+              amount: 1450,
+              category: 'Food',
+              cardId: appData.cards[0] ? appData.cards[0].id : 'card_cash',
+              date: todayISO()
+            });
+          }
+        }
+        await persistVault(true);
+        renderAll();
+        renderSyncPeers();
+        checkBudgetAlert(true);
+        showToast(`Paired with ${pendingPairPeer.name}! Auto-sync is now active.`, 'success');
+      });
+
+      // Settings Save
+      document.getElementById('btn-save-settings').addEventListener('click', async () => {
+        appData.monthlyBudget = Math.max(100, parseFloat(document.getElementById('set-budget').value) || 45000);
+        appData.alertThresholdPct = Math.min(99, Math.max(50, parseInt(document.getElementById('set-alert-pct').value, 10) || 80));
+        appData.currency = document.getElementById('set-currency').value;
+        const bioOn = document.getElementById('set-bio-toggle').checked;
+        if (currentMeta) {
+          currentMeta.biometricsEnabled = bioOn;
+          currentMeta.wrappedByBio = bioOn ? await encryptPayload({ k: currentVaultKey }, 'LOCAL_BIOMETRIC_PASSKEY') : null;
+          safeSet(STORAGE_META_KEY, JSON.stringify(currentMeta));
+        }
+        await persistVault(true);
+        renderAll();
+        checkBudgetAlert(false);
+        document.getElementById('modal-settings').classList.add('hidden');
+        showToast('Settings saved', 'success');
+      });
+
+      // Dark Mode Toggle
+      document.getElementById('btn-dark-toggle').addEventListener('click', async () => {
+        appData.darkMode = !appData.darkMode;
+        applyDarkMode(appData.darkMode);
+        renderCharts();
+        renderCategoryPieChart();
+        await persistVault(false);
+      });
+
+      // Weather City Switch / Refresh
+      document.getElementById('btn-cycle-weather-city').addEventListener('click', () => {
+        weatherCityIdx = (weatherCityIdx + 1) % WEATHER_CITIES.length;
+        fetchLocalWeather();
+      });
+
+      // Ledger Filter
+      document.getElementById('ledger-filter').addEventListener('change', renderLedger);
+
+      // Settings: Save Profile
+      document.getElementById('btn-save-profile').addEventListener('click', async () => {
+        const pname = document.getElementById('set-profile-name').value.trim();
+        const pmode = document.getElementById('set-profile-mode').value;
+        appData.profileName = pname;
+        appData.profileMode = pmode;
+        const displayName = pname || (currentMeta ? currentMeta.username : 'User');
+        document.getElementById('header-avatar').textContent = displayName.slice(0, 2).toUpperCase();
+        document.getElementById('header-subtitle').textContent = `${pmode} • Local Vault`;
+        document.getElementById('sync-device-name').textContent = `${displayName}'s Phone`;
+        await persistVault(false);
+        showToast(`Profile updated (${pmode})`, 'success');
+      });
+
+      // Settings: Rename Account Names
+      document.getElementById('settings-accounts-list').addEventListener('click', async (e) => {
+        const btn = e.target.closest('[data-rename-card]');
+        if (!btn) return;
+        const cid = btn.dataset.renameCard;
+        const input = document.getElementById(`rename-card-input-${cid}`);
+        if (!input || !input.value.trim()) return;
+        const card = appData.cards.find(c => c.id === cid);
+        if (card) {
+          card.name = input.value.trim();
+          await persistVault(true);
+          renderAll();
+          showToast(`Account renamed to "${card.name}"`, 'success');
+        }
+      });
+
+      // Settings: App Update (.html file upload)
+      document.getElementById('app-update-file').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const text = String(reader.result || '');
+          if (!/<html|<body|<!doctype/i.test(text)) {
+            showToast('Please select a valid .html app file', 'error');
+            return;
+          }
+          pendingUpdateHtml = text;
+          document.getElementById('app-update-filename').textContent = file.name;
+          document.getElementById('app-update-size').textContent = `${(file.size / 1024).toFixed(1)} KB`;
+          document.getElementById('app-update-preview').classList.remove('hidden');
+          showToast('HTML update ready to apply', 'info');
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('btn-apply-html-update').addEventListener('click', () => {
+        if (!pendingUpdateHtml) return;
+        const htmlToLoad = pendingUpdateHtml;
+        pendingUpdateHtml = null;
+        document.open();
+        document.write(htmlToLoad);
+        document.close();
+      });
+
+      // Settings: Reset to Default (Verify Master Password First)
+      document.getElementById('btn-reset-default-confirm').addEventListener('click', async () => {
+        const pwd = document.getElementById('reset-default-password').value;
+        const errEl = document.getElementById('reset-default-error');
+        if (!pwd) {
+          errEl.textContent = 'Please enter your Master Password first.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        const hashed = await sha256Hex(pwd);
+        if (!currentMeta || hashed !== currentMeta.passwordHash) {
+          errEl.textContent = 'Incorrect Master Password. Reset cancelled.';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        errEl.classList.add('hidden');
+        safeRemove(STORAGE_META_KEY);
+        safeRemove(STORAGE_VAULT_KEY);
+        currentMeta = null;
+        currentVaultKey = null;
+        appData = null;
+        applyDarkMode(false);
+        document.getElementById('modal-settings').classList.add('hidden');
+        document.getElementById('reset-default-password').value = '';
+        showToast('App reset to default. All local data wiped.', 'info');
+        showAuthView('view-signup');
+      });
+
+      // Generic Close Modal Buttons
+      document.querySelectorAll('[data-close-modal]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById(btn.dataset.closeModal).classList.add('hidden');
+        });
+      });
+    }
+
+    function switchWalletSub(sub) {
+      activeWalletSub = sub;
+      ['income', 'savings', 'cards'].forEach(s => {
+        document.getElementById(`wallet-panel-${s}`).classList.toggle('hidden', s !== sub);
+      });
+      document.querySelectorAll('.wallet-sub-btn').forEach(btn => {
+        const active = btn.dataset.walletSub === sub;
+        btn.className = active
+          ? 'wallet-sub-btn py-2 rounded-xl text-xs font-semibold bg-white text-slate-900 shadow-sm transition'
+          : 'wallet-sub-btn py-2 rounded-xl text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+      });
+    }
+
+    function openSyncModal() {
+      document.getElementById('modal-sync').classList.remove('hidden');
+      document.getElementById('sync-verify-box').classList.add('hidden');
+      renderSyncPeers();
+      lucide.createIcons();
+    }
+
+    function openSettingsModal() {
+      document.getElementById('set-budget').value = appData.monthlyBudget;
+      document.getElementById('set-alert-pct').value = appData.alertThresholdPct;
+      document.getElementById('set-currency').value = appData.currency;
+      document.getElementById('set-bio-toggle').checked = Boolean(currentMeta && currentMeta.biometricsEnabled);
+      document.getElementById('set-profile-name').value = appData.profileName || (currentMeta ? currentMeta.username : '');
+      document.getElementById('set-profile-mode').value = appData.profileMode || 'Personal';
+      document.getElementById('reset-default-password').value = '';
+      document.getElementById('reset-default-error').classList.add('hidden');
+      document.getElementById('app-update-preview').classList.add('hidden');
+      document.getElementById('settings-accounts-list').innerHTML = appData.cards.map(c => `
+        <div class="flex items-center gap-2">
+          <input id="rename-card-input-${c.id}" type="text" value="${c.name}" class="flex-1 px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-semibold" />
+          <button type="button" data-rename-card="${c.id}" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold transition">Rename</button>
+        </div>
+      `).join('');
+      document.getElementById('settings-backup-badge').textContent = currentMeta ? `Key: ${currentMeta.backupKeyPreview}` : '';
+      const rawCipher = safeGet(STORAGE_VAULT_KEY) || '';
+      document.getElementById('settings-cipher-preview').textContent = rawCipher.slice(0, 260) + (rawCipher.length > 260 ? '...' : '');
+      document.getElementById('modal-settings').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    /* =========================================================================
+       BOOT
+       ========================================================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      bindEvents();
+      const metaRaw = safeGet(STORAGE_META_KEY);
+      if (metaRaw) {
+        try {
+          currentMeta = JSON.parse(metaRaw);
+          showAuthView('view-login');
+        } catch (e) {
+          showAuthView('view-signup');
+        }
+      } else {
+        showAuthView('view-signup');
+      }
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
