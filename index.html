@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>VaultBudget — Financial &amp; Budgeting Tracker</title>
+  <title>VaultBudget — Personal Offline Budgeting Tracker</title>
+  <meta name="description" content="Personal client-side budgeting and expense tracker. All data stays encrypted locally on your device with no external servers or bank logins." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="VaultBudget" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -125,6 +129,32 @@
             <i data-lucide="lock" class="w-3 h-3"></i> AES-256 Local
           </span>
         </div>
+
+        <!-- VIEW 0: WELCOME LANDING (Prevents raw password form on initial page load) -->
+        <section id="view-welcome" class="hidden animate-slide-up space-y-5">
+          <div>
+            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Personal Offline Tool</span>
+            <h2 class="text-2xl font-bold mt-1">Track budgets privately on your device</h2>
+            <p class="text-sm text-slate-300 mt-1.5 leading-relaxed">
+              VaultBudget is a personal, client-side budgeting tracker. Your notes, expenses, and charts are encrypted locally in your browser—nothing is ever sent to a server, and it never connects to or asks for real bank logins.
+            </p>
+          </div>
+
+          <div class="space-y-2.5">
+            <div class="flex items-start gap-3 p-3 rounded-2xl bg-white/5 border border-white/10">
+              <i data-lucide="lock" class="w-4 h-4 text-emerald-400 mt-0.5 shrink-0"></i>
+              <div class="text-xs text-slate-300"><strong class="text-white">100% Local Storage:</strong> Protected with AES-256-GCM encryption on this device only.</div>
+            </div>
+            <div class="flex items-start gap-3 p-3 rounded-2xl bg-white/5 border border-white/10">
+              <i data-lucide="pie-chart" class="w-4 h-4 text-indigo-400 mt-0.5 shrink-0"></i>
+              <div class="text-xs text-slate-300"><strong class="text-white">Smart Budgeting:</strong> Spending vs. income charts, category pie breakdown, ledger, and statement parser.</div>
+            </div>
+          </div>
+
+          <button type="button" id="btn-welcome-start" class="w-full py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/25 transition flex items-center justify-center gap-2">
+            <i data-lucide="arrow-right" class="w-4 h-4"></i> Get Started — Set Up Local Profile
+          </button>
+        </section>
 
         <!-- VIEW 1: ACCOUNT CREATION (First Start Only) -->
         <section id="view-signup" class="hidden animate-slide-up">
@@ -632,7 +662,7 @@
               <i data-lucide="credit-card" class="w-4 h-4 text-indigo-600"></i> Add Credit / Debit Card
             </h3>
             <div class="grid grid-cols-2 gap-2.5">
-              <input id="card-name" type="text" required placeholder="Card Name (e.g. BPI Visa)"
+              <input id="card-name" type="text" required placeholder="Card Name (e.g. Primary Card)"
                 class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
               <input id="card-last4" type="text" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" required placeholder="Last 4 digits"
                 class="px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
@@ -1292,8 +1322,8 @@
       if (!includeSamples) return base;
 
       base.cards = [
-        { id: 'card_bpi', name: 'BPI Visa', last4: '4821', limit: 120000, color: 'from-rose-600 to-pink-700' },
-        { id: 'card_bdo', name: 'BDO Mastercard', last4: '9104', limit: 85000, color: 'from-indigo-600 to-violet-700' },
+        { id: 'card_bpi', name: 'Primary Card', last4: '4821', limit: 120000, color: 'from-rose-600 to-pink-700' },
+        { id: 'card_bdo', name: 'Everyday Card', last4: '9104', limit: 85000, color: 'from-indigo-600 to-violet-700' },
         { id: 'card_cash', name: 'Cash / Debit', last4: '0000', limit: 0, color: 'from-slate-700 to-slate-900' }
       ];
 
@@ -1508,7 +1538,7 @@
         let date = todayISO();
         let merchant = 'Statement Charge';
         let amount = 0;
-        let cardLabel = 'BPI Visa 4821';
+        let cardLabel = 'Primary Card 4821';
 
         if (parts.length >= 3) {
           if (/^\d{4}-\d{2}-\d{2}$/.test(parts[0])) {
@@ -1571,7 +1601,7 @@
     function showAuthView(viewName) {
       document.getElementById('auth-wrapper').classList.remove('hidden');
       document.getElementById('main-wrapper').classList.add('hidden');
-      ['view-signup', 'view-login', 'view-forgot'].forEach(id => {
+      ['view-welcome', 'view-signup', 'view-login', 'view-forgot'].forEach(id => {
         document.getElementById(id).classList.toggle('hidden', id !== viewName);
       });
       if (viewName === 'view-signup') {
@@ -2356,6 +2386,9 @@
        EVENT LISTENERS
        ========================================================================= */
     function bindEvents() {
+      // Welcome -> Signup
+      document.getElementById('btn-welcome-start').addEventListener('click', () => showAuthView('view-signup'));
+
       // Copy backup key
       document.getElementById('btn-copy-backup').addEventListener('click', () => {
         copyTextSafe(document.getElementById('signup-backup-key').textContent.trim());
@@ -2664,12 +2697,12 @@
         const d = todayISO();
         const sampleCsv = [
           'Date,Merchant,Amount,Card',
-          `${d},Jollibee Alabang Town Center,645.00,BPI Visa 4821`,
-          `${d},Maynilad Water Services,1180.50,BPI Visa 4821`,
-          `${d},GrabCar Ride to BGC,520.00,BDO Mastercard 9104`,
-          `${d},Uniqlo Festival Mall,2490.00,BDO Mastercard 9104`,
-          `${d},Starbucks Reserve Coffee,385.00,Amex Cashback 3002`,
-          `${d},Spotify Premium Family,239.00,Amex Cashback 3002`
+          `${d},Jollibee Alabang Town Center,645.00,Primary Card 4821`,
+          `${d},Maynilad Water Services,1180.50,Primary Card 4821`,
+          `${d},GrabCar Ride to BGC,520.00,Everyday Card 9104`,
+          `${d},Uniqlo Festival Mall,2490.00,Everyday Card 9104`,
+          `${d},Starbucks Reserve Coffee,385.00,Rewards Card 3002`,
+          `${d},Spotify Premium Family,239.00,Rewards Card 3002`
         ].join('\n');
         runLineByLineStatementScanner(sampleCsv);
       });
@@ -3030,7 +3063,7 @@
           showAuthView('view-signup');
         }
       } else {
-        showAuthView('view-signup');
+        showAuthView('view-welcome');
       }
       lucide.createIcons();
     });
