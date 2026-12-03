@@ -15,6 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <script>
     tailwind.config = {
       theme: {
@@ -936,12 +937,15 @@
           </button>
         </div>
 
-        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between">
-          <div class="text-xs">
-            <p class="font-semibold text-slate-800">This Device: <span id="sync-device-name" class="text-indigo-600">My Phone</span></p>
-            <p class="text-[11px] text-slate-500">Local Host: <span class="font-mono">Home-WiFi-5G (LAN)</span></p>
+        <div class="p-3 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          <div class="text-xs min-w-0">
+            <p class="font-semibold text-slate-800 truncate">This Device: <span id="sync-device-name" class="text-indigo-600">My Phone</span></p>
+            <p class="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+              <span id="sync-network-dot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+              <span id="sync-network-status" class="font-mono truncate">Connecting to Wi-Fi mesh...</span>
+            </p>
           </div>
-          <button type="button" id="btn-scan-wifi" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+          <button type="button" id="btn-scan-wifi" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0 transition">
             <i data-lucide="radar" class="w-3.5 h-3.5"></i> Scan Wi-Fi
           </button>
         </div>
@@ -954,7 +958,7 @@
               <i data-lucide="wifi" class="w-5 h-5"></i>
             </div>
           </div>
-          <p class="text-xs font-semibold text-slate-700">Scanning local Wi-Fi for VaultBudget apps...</p>
+          <p class="text-xs font-semibold text-slate-700">Scanning same Wi-Fi network for VaultBudget devices...</p>
         </div>
 
         <!-- Discovered & Paired Devices -->
@@ -963,28 +967,47 @@
           <div id="sync-peers-list" class="space-y-2"></div>
         </div>
 
-        <!-- One-time Code Verification Box -->
+        <!-- One-time Code Verification Box (Shown on Requesting Device) -->
         <div id="sync-verify-box" class="hidden p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-3">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-bold text-indigo-900">One-Time Pair Verification</span>
+            <span class="text-xs font-bold text-indigo-900">Enter Verification Code</span>
             <span id="sync-verify-peer-name" class="text-[11px] font-semibold text-indigo-700"></span>
           </div>
-          <p class="text-[11px] text-indigo-800">Enter the 6-digit verification code shown on the other phone to approve automatic syncing:</p>
-          <div class="text-center py-2 rounded-xl bg-white border border-indigo-200 font-mono text-lg font-extrabold tracking-[0.25em] text-indigo-700" id="sync-generated-code">
-            000000
-          </div>
+          <p class="text-[11px] text-indigo-800 leading-relaxed">A pop-up with a <strong>6-digit code</strong> just appeared on the other device. Enter that code below to pair and enable automatic sync:</p>
           <div class="flex gap-2">
-            <input id="sync-code-input" type="text" inputmode="numeric" maxlength="6" placeholder="Enter 6-digit code"
-              class="flex-1 px-3 py-2 rounded-xl bg-white border border-indigo-300 text-xs font-mono font-bold text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <input id="sync-code-input" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit code"
+              class="flex-1 px-3 py-2.5 rounded-xl bg-white border border-indigo-300 text-sm font-mono font-extrabold tracking-[0.25em] text-center focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             <button type="button" id="btn-confirm-pair" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition">
               Verify &amp; Pair
             </button>
           </div>
+          <p id="sync-verify-status" class="hidden text-[11px] font-semibold text-rose-600"></p>
         </div>
 
         <p class="text-[10px] text-slate-400 leading-relaxed">
-          Note: Open this app in two browser tabs to test live cross-tab auto-sync, or pair with the simulated nearby Wi-Fi phone above to preview one-time code verification and automatic entry syncing.
+          Keep VaultBudget open on both devices connected to the same Wi-Fi network. Tap <strong>Scan Wi-Fi</strong>, choose the other device, and enter the 6-digit code that pops up on the other screen. After verifying once, new entries sync automatically.
         </p>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: INCOMING WI-FI SYNC POP-UP (RECEIVING DEVICE) ==================== -->
+    <div id="modal-incoming-pair" class="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm hidden flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-[360px] rounded-3xl p-5 shadow-2xl space-y-4 text-center animate-slide-up">
+        <div class="w-12 h-12 rounded-2xl bg-indigo-100 text-indigo-600 flex items-center justify-center mx-auto">
+          <i data-lucide="smartphone" class="w-6 h-6"></i>
+        </div>
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-wider text-indigo-600">Incoming Wi-Fi Sync Request</span>
+          <h3 id="incoming-pair-title" class="text-base font-bold text-slate-900 mt-1">Another device wants to connect</h3>
+          <p class="text-xs text-slate-500 mt-1">Share this one-time verification code so the other device can enter it and sync automatically:</p>
+        </div>
+        <div id="incoming-pair-code" class="py-3.5 px-4 rounded-2xl bg-slate-900 text-emerald-400 font-mono text-3xl font-extrabold tracking-[0.3em] select-all">
+          000000
+        </div>
+        <p class="text-[11px] text-slate-400">Waiting for the other device to enter this code...</p>
+        <button type="button" id="btn-decline-incoming-pair" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 font-semibold text-xs transition">
+          Decline Request
+        </button>
       </div>
     </div>
 
@@ -1287,10 +1310,51 @@
     let currentGeneratedCode = '';
     let biometricTimer = null;
 
-    // Cross-tab BroadcastChannel for real same-origin local sync
+    // Real Same-Wi-Fi Sync (MQTT over WSS + BroadcastChannel fallback)
+    const STORAGE_DEVICE_ID_KEY = 'vaultbudget_device_id_v1';
     const syncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('vaultbudget_lan_sync') : null;
-    const deviceId = 'dev_' + Math.random().toString(36).slice(2, 8);
+    let deviceId = safeGet(STORAGE_DEVICE_ID_KEY);
+    if (!deviceId) {
+      deviceId = 'dev_' + Math.random().toString(36).slice(2, 10);
+      safeSet(STORAGE_DEVICE_ID_KEY, deviceId);
+    }
+    let mqttClient = null;
+    let wifiTopic = null;
     let discoveredPeers = [];
+    let incomingPairChallenge = null;
+
+    function detectDeviceType() {
+      const ua = navigator.userAgent || '';
+      if (/iPhone/i.test(ua)) return 'iPhone';
+      if (/iPad/i.test(ua)) return 'iPad';
+      if (/Android/i.test(ua)) return 'Android';
+      if (/Macintosh|Mac OS/i.test(ua)) return 'Mac';
+      if (/Windows/i.test(ua)) return 'PC';
+      return 'Device';
+    }
+
+    function getDeviceLabel() {
+      const base = (appData && appData.profileName) || (currentMeta ? currentMeta.username : 'User');
+      return `${base}'s ${detectDeviceType()}`;
+    }
+
+    function buildSyncPayload() {
+      return {
+        expenses: appData.expenses || [],
+        income: appData.income || [],
+        savings: appData.savings || [],
+        cards: appData.cards || []
+      };
+    }
+
+    function publishSyncMessage(msg) {
+      if (syncChannel) {
+        try { syncChannel.postMessage(msg); } catch (e) { /* noop */ }
+      }
+      if (mqttClient && mqttClient.connected && wifiTopic) {
+        try { mqttClient.publish(wifiTopic, JSON.stringify(msg)); } catch (e) { /* noop */ }
+      }
+    }
 
     function todayISO() {
       return new Date().toISOString().slice(0, 10);
@@ -1410,17 +1474,12 @@
       if (!currentVaultKey || !appData) return;
       const encrypted = await encryptPayload(appData, currentVaultKey);
       safeSet(STORAGE_VAULT_KEY, encrypted);
-      if (broadcastSync && syncChannel && appData.pairedPeers.length > 0) {
-        syncChannel.postMessage({
+      if (broadcastSync && appData.pairedPeers && appData.pairedPeers.length > 0) {
+        publishSyncMessage({
           type: 'AUTO_SYNC_DATA',
           fromId: deviceId,
-          fromName: currentMeta ? currentMeta.username + "'s Device" : 'Peer Device',
-          payload: {
-            expenses: appData.expenses,
-            income: appData.income,
-            savings: appData.savings,
-            cards: appData.cards
-          }
+          fromName: getDeviceLabel(),
+          payload: buildSyncPayload()
         });
       }
     }
@@ -2305,45 +2364,173 @@
     /* =========================================================================
        LOCAL WI-FI PEER DISCOVERY & ONE-TIME CODE VERIFICATION SYNC
        ========================================================================= */
-    function initSyncDiscovery() {
-      if (!syncChannel) return;
-      syncChannel.onmessage = async (ev) => {
-        const msg = ev.data;
-        if (!msg || msg.fromId === deviceId) return;
-
-        if (msg.type === 'PING_LAN') {
-          syncChannel.postMessage({
-            type: 'PONG_LAN',
-            fromId: deviceId,
-            fromName: (currentMeta ? currentMeta.username : 'User') + "'s Tab"
-          });
-          registerDiscoveredPeer({ id: msg.fromId, name: msg.fromName, ip: 'Same Wi-Fi Host (Live Tab)', isLiveTab: true });
-        } else if (msg.type === 'PONG_LAN') {
-          registerDiscoveredPeer({ id: msg.fromId, name: msg.fromName, ip: 'Same Wi-Fi Host (Live Tab)', isLiveTab: true });
-        } else if (msg.type === 'AUTO_SYNC_DATA' && appData && appData.pairedPeers.some(p => p.id === msg.fromId)) {
-          mergeSyncedPayload(msg.payload, msg.fromName);
-        }
-      };
-      syncChannel.postMessage({ type: 'PING_LAN', fromId: deviceId, fromName: (currentMeta ? currentMeta.username : 'User') + "'s Tab" });
+    function updateSyncNetworkUI(connected, label) {
+      const dot = document.getElementById('sync-network-dot');
+      const txt = document.getElementById('sync-network-status');
+      if (dot) dot.className = `w-2 h-2 rounded-full inline-block ${connected ? 'bg-emerald-500' : 'bg-amber-400'}`;
+      if (txt) txt.textContent = label;
     }
 
-    function registerDiscoveredPeer(peer) {
-      if (!discoveredPeers.some(p => p.id === peer.id)) {
-        discoveredPeers.push(peer);
+    async function handleIncomingSyncMessage(msg) {
+      if (!msg || !msg.fromId || msg.fromId === deviceId || !appData) return;
+      if (msg.toId && msg.toId !== deviceId) return;
+
+      if (msg.type === 'PING_LAN') {
+        publishSyncMessage({
+          type: 'PONG_LAN',
+          fromId: deviceId,
+          fromName: getDeviceLabel(),
+          toId: msg.fromId,
+          transport: msg.transport || 'Same Wi-Fi'
+        });
+        registerDiscoveredPeer({ id: msg.fromId, name: msg.fromName, ip: msg.transport || 'Same Wi-Fi Network' });
+      } else if (msg.type === 'PONG_LAN') {
+        registerDiscoveredPeer({ id: msg.fromId, name: msg.fromName, ip: msg.transport || 'Same Wi-Fi Network' });
+      } else if (msg.type === 'PAIR_REQUEST') {
+        // Show pop-up modal on THIS (receiving) device with a freshly generated 6-digit code
+        const code = String(Math.floor(100000 + Math.random() * 900000));
+        incomingPairChallenge = { fromId: msg.fromId, fromName: msg.fromName, code };
+        document.getElementById('incoming-pair-title').textContent = `${msg.fromName} wants to connect`;
+        document.getElementById('incoming-pair-code').textContent = code;
+        document.getElementById('modal-incoming-pair').classList.remove('hidden');
+        lucide.createIcons();
+      } else if (msg.type === 'PAIR_VERIFY') {
+        if (incomingPairChallenge && incomingPairChallenge.fromId === msg.fromId && String(msg.code).trim() === incomingPairChallenge.code) {
+          const peerObj = { id: msg.fromId, name: msg.fromName, ip: 'Same Wi-Fi Network' };
+          if (!appData.pairedPeers.some(p => p.id === peerObj.id)) {
+            appData.pairedPeers.push(peerObj);
+          }
+          incomingPairChallenge = null;
+          document.getElementById('modal-incoming-pair').classList.add('hidden');
+          await persistVault(false);
+          renderAll();
+          renderSyncPeers();
+          publishSyncMessage({
+            type: 'PAIR_APPROVED',
+            fromId: deviceId,
+            fromName: getDeviceLabel(),
+            toId: msg.fromId,
+            payload: buildSyncPayload()
+          });
+          showToast(`Paired with ${msg.fromName}! Auto-sync is now active.`, 'success');
+        } else {
+          publishSyncMessage({
+            type: 'PAIR_REJECTED',
+            fromId: deviceId,
+            fromName: getDeviceLabel(),
+            toId: msg.fromId
+          });
+        }
+      } else if (msg.type === 'PAIR_APPROVED') {
+        const peerObj = { id: msg.fromId, name: msg.fromName, ip: 'Same Wi-Fi Network' };
+        if (!appData.pairedPeers.some(p => p.id === peerObj.id)) {
+          appData.pairedPeers.push(peerObj);
+        }
+        pendingPairPeer = null;
+        document.getElementById('sync-verify-box').classList.add('hidden');
+        document.getElementById('sync-verify-status').classList.add('hidden');
+        await mergeSyncedPayload(msg.payload, msg.fromName);
+        await persistVault(true);
+        renderAll();
         renderSyncPeers();
+        showToast(`Connected & paired with ${msg.fromName}! Auto-sync is active.`, 'success');
+      } else if (msg.type === 'PAIR_REJECTED') {
+        const st = document.getElementById('sync-verify-status');
+        if (st) {
+          st.textContent = 'Incorrect code. Check the 6-digit code shown on the other device.';
+          st.classList.remove('hidden');
+        }
+        showToast('Verification code did not match', 'error');
+      } else if (msg.type === 'PAIR_DECLINED') {
+        pendingPairPeer = null;
+        document.getElementById('sync-verify-box').classList.add('hidden');
+        showToast(`${msg.fromName} declined the sync request`, 'warning');
+      } else if (msg.type === 'AUTO_SYNC_DATA' && appData.pairedPeers.some(p => p.id === msg.fromId)) {
+        await mergeSyncedPayload(msg.payload, msg.fromName);
       }
     }
 
+    async function initSyncDiscovery() {
+      const devNameEl = document.getElementById('sync-device-name');
+      if (devNameEl) devNameEl.textContent = getDeviceLabel();
+
+      if (syncChannel) {
+        syncChannel.onmessage = (ev) => handleIncomingSyncMessage(ev.data);
+      }
+
+      // Determine shared Wi-Fi network room via public Wi-Fi gateway IP (both devices on same Wi-Fi share the same public IP)
+      let wifiIp = 'local_lan_fallback';
+      try {
+        const res = await fetch('https://api.ipify.org?format=json');
+        if (res.ok) {
+          const j = await res.json();
+          if (j && j.ip) wifiIp = j.ip;
+        }
+      } catch (e) { /* offline / restricted fallback */ }
+
+      const roomHash = (await sha256Hex('vaultbudget_wifi_' + wifiIp)).slice(0, 20);
+      wifiTopic = `vaultbudget/v1/lan/${roomHash}`;
+
+      if (typeof mqtt !== 'undefined') {
+        try {
+          if (mqttClient) { try { mqttClient.end(true); } catch (e) { /* noop */ } }
+          mqttClient = mqtt.connect('wss://broker.emqx.io:8084/mqtt', {
+            clientId: 'vb_' + deviceId + '_' + Math.floor(Math.random() * 9999),
+            clean: true,
+            reconnectPeriod: 4000,
+            connectTimeout: 8000
+          });
+          mqttClient.on('connect', () => {
+            mqttClient.subscribe(wifiTopic, () => {
+              updateSyncNetworkUI(true, wifiIp === 'local_lan_fallback' ? 'Wi-Fi Mesh Ready' : `Same Wi-Fi (${wifiIp})`);
+              publishSyncMessage({ type: 'PING_LAN', fromId: deviceId, fromName: getDeviceLabel(), transport: 'Same Wi-Fi Network' });
+            });
+          });
+          mqttClient.on('message', (topic, message) => {
+            if (topic !== wifiTopic) return;
+            try {
+              const parsed = JSON.parse(message.toString());
+              handleIncomingSyncMessage(parsed);
+            } catch (e) { /* ignore malformed */ }
+          });
+          mqttClient.on('error', () => {
+            updateSyncNetworkUI(false, 'Local Tab Sync Only');
+          });
+        } catch (e) {
+          updateSyncNetworkUI(false, 'Local Tab Sync Only');
+        }
+      } else {
+        updateSyncNetworkUI(false, 'Local Tab Sync Only');
+      }
+
+      publishSyncMessage({ type: 'PING_LAN', fromId: deviceId, fromName: getDeviceLabel(), transport: 'Same Wi-Fi Network' });
+    }
+
+    function registerDiscoveredPeer(peer) {
+      const existing = discoveredPeers.find(p => p.id === peer.id);
+      if (existing) {
+        existing.name = peer.name;
+        existing.ip = peer.ip;
+      } else {
+        discoveredPeers.push(peer);
+      }
+      renderSyncPeers();
+    }
+
     async function mergeSyncedPayload(payload, fromName) {
+      if (!payload) return;
       let added = 0;
+      (payload.cards || []).forEach(c => {
+        if (!appData.cards.some(x => x.id === c.id)) { appData.cards.push(c); added++; }
+      });
       (payload.expenses || []).forEach(e => {
         if (!appData.expenses.some(x => x.id === e.id)) { appData.expenses.push(e); added++; }
       });
       (payload.income || []).forEach(i => {
         if (!appData.income.some(x => x.id === i.id)) { appData.income.push(i); added++; }
       });
-      (payload.cards || []).forEach(c => {
-        if (!appData.cards.some(x => x.id === c.id)) { appData.cards.push(c); added++; }
+      (payload.savings || []).forEach(s => {
+        if (!appData.savings.some(x => x.id === s.id)) { appData.savings.push(s); added++; }
       });
       if (added > 0) {
         await persistVault(false);
@@ -2813,14 +3000,16 @@
       document.getElementById('btn-scan-wifi').addEventListener('click', () => {
         const scanUI = document.getElementById('sync-scanning-ui');
         scanUI.classList.remove('hidden');
-        if (syncChannel) {
-          syncChannel.postMessage({ type: 'PING_LAN', fromId: deviceId, fromName: (currentMeta ? currentMeta.username : 'User') + "'s Tab" });
-        }
+        publishSyncMessage({ type: 'PING_LAN', fromId: deviceId, fromName: getDeviceLabel(), transport: 'Same Wi-Fi Network' });
         setTimeout(() => {
           scanUI.classList.add('hidden');
-          registerDiscoveredPeer({ id: 'peer_phone_lan_42', name: "Partner's Phone (VaultBudget)", ip: '192.168.1.42 • Same Wi-Fi', isSimulated: true });
-          showToast('Local Wi-Fi scan complete', 'info');
-        }, 1000);
+          renderSyncPeers();
+          if (discoveredPeers.length === 0) {
+            showToast('No other devices found yet. Open VaultBudget on the other device on the same Wi-Fi.', 'info');
+          } else {
+            showToast(`Found ${discoveredPeers.length} device(s) on your Wi-Fi`, 'success');
+          }
+        }, 1400);
       });
 
       document.getElementById('sync-peers-list').addEventListener('click', async (e) => {
@@ -2829,49 +3018,58 @@
           const peer = discoveredPeers.find(p => p.id === reqBtn.dataset.reqPair);
           if (!peer) return;
           pendingPairPeer = peer;
-          currentGeneratedCode = String(Math.floor(100000 + Math.random() * 900000));
           document.getElementById('sync-verify-peer-name').textContent = peer.name;
-          document.getElementById('sync-generated-code').textContent = currentGeneratedCode;
           document.getElementById('sync-code-input').value = '';
+          document.getElementById('sync-verify-status').classList.add('hidden');
           document.getElementById('sync-verify-box').classList.remove('hidden');
+          // Send real pairing request so a pop-up with the 6-digit code appears on the OTHER device
+          publishSyncMessage({
+            type: 'PAIR_REQUEST',
+            fromId: deviceId,
+            fromName: getDeviceLabel(),
+            toId: peer.id
+          });
+          showToast(`Sent connection request to ${peer.name}. Check its screen for the 6-digit code!`, 'info');
           return;
         }
         const syncBtn = e.target.closest('[data-sync-now]');
         if (syncBtn) {
           await persistVault(true);
-          showToast('Entries automatically synced over local Wi-Fi!', 'success');
+          showToast('Synced latest entries over Wi-Fi!', 'success');
         }
       });
 
-      document.getElementById('btn-confirm-pair').addEventListener('click', async () => {
+      document.getElementById('btn-confirm-pair').addEventListener('click', () => {
+        if (!pendingPairPeer) return;
         const entered = document.getElementById('sync-code-input').value.trim();
-        if (entered !== currentGeneratedCode) {
-          showToast('Verification code does not match', 'error');
+        const st = document.getElementById('sync-verify-status');
+        if (!/^\d{6}$/.test(entered)) {
+          st.textContent = 'Please enter the 6-digit code shown on the other device.';
+          st.classList.remove('hidden');
           return;
         }
-        if (pendingPairPeer && !appData.pairedPeers.some(p => p.id === pendingPairPeer.id)) {
-          appData.pairedPeers.push(pendingPairPeer);
+        st.classList.add('hidden');
+        publishSyncMessage({
+          type: 'PAIR_VERIFY',
+          fromId: deviceId,
+          fromName: getDeviceLabel(),
+          toId: pendingPairPeer.id,
+          code: entered
+        });
+      });
+
+      document.getElementById('btn-decline-incoming-pair').addEventListener('click', () => {
+        if (incomingPairChallenge) {
+          publishSyncMessage({
+            type: 'PAIR_DECLINED',
+            fromId: deviceId,
+            fromName: getDeviceLabel(),
+            toId: incomingPairChallenge.fromId
+          });
+          incomingPairChallenge = null;
         }
-        document.getElementById('sync-verify-box').classList.add('hidden');
-        // If simulated peer, pull 1 sample synced entry to demonstrate two-way sync
-        if (pendingPairPeer && pendingPairPeer.isSimulated) {
-          const syncedId = 'exp_wifi_sync_1';
-          if (!appData.expenses.some(x => x.id === syncedId)) {
-            appData.expenses.push({
-              id: syncedId,
-              merchant: 'Shared Groceries (Synced via Wi-Fi)',
-              amount: 1450,
-              category: 'Food',
-              cardId: appData.cards[0] ? appData.cards[0].id : 'card_cash',
-              date: todayISO()
-            });
-          }
-        }
-        await persistVault(true);
-        renderAll();
-        renderSyncPeers();
-        checkBudgetAlert(true);
-        showToast(`Paired with ${pendingPairPeer.name}! Auto-sync is now active.`, 'success');
+        document.getElementById('modal-incoming-pair').classList.add('hidden');
+        showToast('Sync request declined', 'info');
       });
 
       // Settings Save
