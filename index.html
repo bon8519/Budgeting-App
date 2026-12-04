@@ -105,6 +105,36 @@
     body.dark .text-slate-500, body.dark .text-slate-400 { color: #94a3b8 !important; }
     body.dark input, body.dark select { background-color: #0f172a !important; color: #f8fafc !important; border-color: #334155 !important; }
     body.dark .nav-btn.bg-indigo-50 { background-color: rgba(79, 70, 229, 0.25) !important; color: #a5b4fc !important; }
+    /* Full-Screen Seamless Vertical Snap Dashboard */
+    .dash-snap-container {
+      height: calc(100dvh - 130px);
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+    }
+    @media (min-width: 768px) {
+      .dash-snap-container {
+        height: calc(100vh - 166px);
+      }
+    }
+    .dash-slide {
+      min-height: 100%;
+      height: 100%;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px 16px 18px 16px;
+      box-sizing: border-box;
+    }
+    .dash-slide-card {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-brand-100 selection:text-brand-900">
@@ -316,7 +346,7 @@
     </div>
 
     <!-- ==================== MAIN APP SHELL (AUTHENTICATED) ==================== -->
-    <div id="main-wrapper" class="flex-1 flex flex-col hidden pb-24">
+    <div id="main-wrapper" class="flex-1 flex flex-col hidden pb-16">
 
       <!-- Top Header -->
       <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 py-3 flex items-center justify-between">
@@ -366,203 +396,225 @@
         <button type="button" id="btn-edit-budget-quick" class="text-[11px] font-semibold underline shrink-0">Adjust</button>
       </div>
 
-      <!-- ==================== TAB 1: DASHBOARD ==================== -->
-      <main id="tab-dashboard" class="px-4 pt-4 space-y-4">
-        <!-- Digital Clock & Live Weather Strip -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-sm flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-              <i data-lucide="clock" class="w-4 h-4"></i>
-            </div>
-            <div class="min-w-0">
-              <div id="dash-clock-time" class="text-sm font-extrabold font-mono text-slate-900 leading-tight">--:--:--</div>
-              <div id="dash-clock-date" class="text-[10px] text-slate-500 truncate">Loading date...</div>
-            </div>
-          </div>
+      <!-- ==================== TAB 1: DASHBOARD (Full-Screen Seamless Snap Slides) ==================== -->
+      <main id="tab-dashboard" class="dash-snap-container hide-scrollbar relative">
 
-          <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-sm flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
-                <i id="dash-weather-icon" data-lucide="cloud-sun" class="w-4 h-4"></i>
+        <!-- SLIDE 1: OVERVIEW (Clock, Weather, Net Cash Flow, Quick Actions) -->
+        <section class="dash-slide gap-3.5" data-slide-idx="0">
+          <!-- Digital Clock & Live Weather Strip -->
+          <div class="grid grid-cols-2 gap-2.5 shrink-0">
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-sm flex items-center gap-2.5">
+              <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                <i data-lucide="clock" class="w-4 h-4"></i>
               </div>
               <div class="min-w-0">
-                <div id="dash-weather-temp" class="text-sm font-extrabold text-slate-900 leading-tight">--°C</div>
-                <div id="dash-weather-desc" class="text-[10px] text-slate-500 truncate">Muntinlupa</div>
+                <div id="dash-clock-time" class="text-sm font-extrabold font-mono text-slate-900 leading-tight">--:--:--</div>
+                <div id="dash-clock-date" class="text-[10px] text-slate-500 truncate">Loading date...</div>
               </div>
             </div>
-            <button type="button" id="btn-cycle-weather-city" title="Switch City" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 shrink-0 transition">
-              <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-3 shadow-sm flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+                  <i id="dash-weather-icon" data-lucide="cloud-sun" class="w-4 h-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <div id="dash-weather-temp" class="text-sm font-extrabold text-slate-900 leading-tight">--°C</div>
+                  <div id="dash-weather-desc" class="text-[10px] text-slate-500 truncate">Muntinlupa</div>
+                </div>
+              </div>
+              <button type="button" id="btn-cycle-weather-city" title="Switch City" class="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 shrink-0 transition">
+                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Net Balance Hero Card -->
+          <div class="flex-1 rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-6 shadow-lg flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-indigo-200">Net Cash Flow (This Month)</span>
+                <span id="dash-budget-pill" class="text-xs font-semibold px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+                  0% of budget
+                </span>
+              </div>
+              <div id="dash-net-balance" class="text-4xl font-extrabold tracking-tight mt-2">₱0.00</div>
+            </div>
+
+            <!-- Budget Progress Bar -->
+            <div class="my-4">
+              <div class="flex items-center justify-between text-xs text-slate-300 mb-2">
+                <span>Monthly Spending Budget</span>
+                <span id="dash-budget-ratio" class="font-semibold text-white">₱0 / ₱45,000</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-white/15 overflow-hidden">
+                <div id="dash-budget-bar" class="h-full rounded-full bg-emerald-400 transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-4 border-t border-white/10">
+              <div class="bg-white/5 rounded-2xl p-3.5">
+                <div class="flex items-center gap-1.5 text-xs text-emerald-300 font-medium">
+                  <i data-lucide="arrow-down-left" class="w-4 h-4"></i> Total Income
+                </div>
+                <div id="dash-total-income" class="text-lg font-bold mt-1">₱0.00</div>
+              </div>
+              <div class="bg-white/5 rounded-2xl p-3.5">
+                <div class="flex items-center gap-1.5 text-xs text-rose-300 font-medium">
+                  <i data-lucide="arrow-up-right" class="w-4 h-4"></i> Total Spending
+                </div>
+                <div id="dash-total-spending" class="text-lg font-bold mt-1">₱0.00</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Actions Row -->
+          <div class="grid grid-cols-3 gap-2.5 shrink-0">
+            <button type="button" id="btn-quick-upload" class="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-2xl bg-white border border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/40 transition shadow-sm">
+              <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                <i data-lucide="file-spreadsheet" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-700">Upload Statement</span>
+            </button>
+            <button type="button" id="btn-quick-expense" class="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-2xl bg-white border border-slate-200/80 hover:border-rose-300 hover:bg-rose-50/40 transition shadow-sm">
+              <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                <i data-lucide="plus-circle" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-700">Add Expense</span>
+            </button>
+            <button type="button" id="btn-quick-sync" class="flex flex-col items-center justify-center gap-1.5 p-3.5 rounded-2xl bg-white border border-slate-200/80 hover:border-emerald-300 hover:bg-emerald-50/40 transition shadow-sm">
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <i data-lucide="wifi" class="w-5 h-5"></i>
+              </div>
+              <span class="text-[11px] font-semibold text-slate-700">Wi-Fi Sync</span>
             </button>
           </div>
-        </div>
 
-        <!-- Net Balance Hero Card -->
-        <div class="rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white p-5 shadow-lg">
-          <div class="flex items-center justify-between">
-            <span class="text-xs font-medium text-indigo-200">Net Cash Flow (This Month)</span>
-            <span id="dash-budget-pill" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
-              0% of budget
-            </span>
+          <div class="text-center text-[10px] font-semibold text-slate-400 flex items-center justify-center gap-1 shrink-0">
+            <i data-lucide="chevrons-down" class="w-3.5 h-3.5"></i> Swipe up for charts &amp; insights
           </div>
-          <div id="dash-net-balance" class="text-3xl font-extrabold tracking-tight mt-1">₱0.00</div>
+        </section>
 
-          <!-- Budget Progress Bar -->
-          <div class="mt-4">
-            <div class="flex items-center justify-between text-[11px] text-slate-300 mb-1.5">
-              <span>Monthly Spending Budget</span>
-              <span id="dash-budget-ratio" class="font-semibold text-white">₱0 / ₱45,000</span>
-            </div>
-            <div class="w-full h-2 rounded-full bg-white/15 overflow-hidden">
-              <div id="dash-budget-bar" class="h-full rounded-full bg-emerald-400 transition-all duration-500" style="width: 0%"></div>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-3 mt-4 pt-4 border-t border-white/10">
-            <div class="bg-white/5 rounded-2xl p-3">
-              <div class="flex items-center gap-1.5 text-[11px] text-emerald-300 font-medium">
-                <i data-lucide="arrow-down-left" class="w-3.5 h-3.5"></i> Total Income
-              </div>
-              <div id="dash-total-income" class="text-base font-bold mt-1">₱0.00</div>
-            </div>
-            <div class="bg-white/5 rounded-2xl p-3">
-              <div class="flex items-center gap-1.5 text-[11px] text-rose-300 font-medium">
-                <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i> Total Spending
-              </div>
-              <div id="dash-total-spending" class="text-base font-bold mt-1">₱0.00</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Quick Actions Row -->
-        <div class="grid grid-cols-3 gap-2.5">
-          <button type="button" id="btn-quick-upload" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-white border border-slate-200/80 hover:border-indigo-300 hover:bg-indigo-50/40 transition shadow-sm">
-            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-            </div>
-            <span class="text-[11px] font-semibold text-slate-700">Upload Statement</span>
-          </button>
-          <button type="button" id="btn-quick-expense" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-white border border-slate-200/80 hover:border-rose-300 hover:bg-rose-50/40 transition shadow-sm">
-            <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-              <i data-lucide="plus-circle" class="w-4 h-4"></i>
-            </div>
-            <span class="text-[11px] font-semibold text-slate-700">Add Expense</span>
-          </button>
-          <button type="button" id="btn-quick-sync" class="flex flex-col items-center justify-center gap-1.5 p-3 rounded-2xl bg-white border border-slate-200/80 hover:border-emerald-300 hover:bg-emerald-50/40 transition shadow-sm">
-            <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <i data-lucide="wifi" class="w-4 h-4"></i>
-            </div>
-            <span class="text-[11px] font-semibold text-slate-700">Wi-Fi Sync</span>
-          </button>
-        </div>
-
-        <!-- Chart 1: Spending vs Income -->
-        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm">
-          <div class="flex items-center justify-between mb-3">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900">Spending vs Income</h2>
-              <p class="text-[11px] text-slate-500">Monthly cash flow comparison</p>
-            </div>
-            <span class="text-[10px] font-semibold px-2 py-1 rounded-lg bg-slate-100 text-slate-600">6 Months</span>
-          </div>
-          <div class="relative h-56">
-            <canvas id="chart-spending-income"></canvas>
-          </div>
-        </div>
-
-        <!-- Chart 2: Spending Trajectory -->
-        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm">
-          <div class="flex items-center justify-between mb-3">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900">Spending Trajectory</h2>
-              <p class="text-[11px] text-slate-500">Cumulative spend vs projected pace &amp; budget</p>
-            </div>
-            <span id="dash-projected-badge" class="text-[10px] font-semibold px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700">Projected</span>
-          </div>
-          <div class="relative h-56">
-            <canvas id="chart-trajectory"></canvas>
-          </div>
-        </div>
-
-        <!-- Cards Separated Breakdown -->
-        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm">
-          <div class="flex items-center justify-between mb-3">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900">Spending by Card</h2>
-              <p class="text-[11px] text-slate-500">Automatically separated from statements</p>
-            </div>
-            <button type="button" id="btn-dash-manage-cards" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">Manage</button>
-          </div>
-          <div id="dash-card-breakdown" class="space-y-2.5"></div>
-        </div>
-
-        <!-- Chart 3: Category Pie Chart -->
-        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm">
-          <div class="flex items-center justify-between mb-2">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900">Spending by Category</h2>
-              <p class="text-[11px] text-slate-500">Highlights where most money goes</p>
-            </div>
-            <span id="dash-top-category-badge" class="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200/70">
-              Top: —
-            </span>
-          </div>
-          <div class="relative h-56">
-            <canvas id="chart-category-pie"></canvas>
-          </div>
-          <p id="dash-top-category-summary" class="text-[11px] text-slate-600 mt-2.5 bg-slate-50 rounded-xl px-3 py-2 border border-slate-100"></p>
-        </div>
-
-        <!-- AI Budgeting Insights -->
-        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                <i data-lucide="sparkles" class="w-4 h-4"></i>
-              </div>
+        <!-- SLIDE 2: SPENDING VS INCOME (Full Screen) -->
+        <section class="dash-slide" data-slide-idx="1">
+          <div class="dash-slide-card bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4 shrink-0">
               <div>
-                <h2 class="text-sm font-bold text-slate-900">AI Budgeting Insights</h2>
-                <p class="text-[11px] text-slate-500">Live score on how you're budgeting</p>
+                <h2 class="text-lg font-extrabold text-slate-900">Spending vs Income</h2>
+                <p class="text-xs text-slate-500">Monthly cash flow comparison</p>
               </div>
+              <span class="text-xs font-semibold px-3 py-1 rounded-xl bg-slate-100 text-slate-600">6 Months</span>
             </div>
-            <span id="ai-budget-score-pill" class="text-xs font-extrabold px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
-              Score: --/100
-            </span>
+            <div class="relative flex-1 min-h-[260px]">
+              <canvas id="chart-spending-income"></canvas>
+            </div>
           </div>
-          <div id="ai-budget-insights-list" class="space-y-2"></div>
-        </div>
+        </section>
 
-        <!-- AI Debt Insights & Ways to Save -->
-        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2">
-              <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                <i data-lucide="piggy-bank" class="w-4 h-4"></i>
-              </div>
+        <!-- SLIDE 3: SPENDING TRAJECTORY (Full Screen) -->
+        <section class="dash-slide" data-slide-idx="2">
+          <div class="dash-slide-card bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-4 shrink-0">
               <div>
-                <h2 class="text-sm font-bold text-slate-900">AI Debt &amp; Savings Coach</h2>
-                <p class="text-[11px] text-slate-500">Card utilization, debt tips &amp; ways to save</p>
+                <h2 class="text-lg font-extrabold text-slate-900">Spending Trajectory</h2>
+                <p class="text-xs text-slate-500">Cumulative spend vs projected pace &amp; budget</p>
               </div>
+              <span id="dash-projected-badge" class="text-xs font-bold px-3 py-1 rounded-xl bg-indigo-50 text-indigo-700 shrink-0">Projected</span>
             </div>
-            <span id="ai-savings-potential" class="text-[10px] font-bold px-2 py-1 rounded-lg bg-emerald-50 text-emerald-700">Save ₱0/mo</span>
+            <div class="relative flex-1 min-h-[260px]">
+              <canvas id="chart-trajectory"></canvas>
+            </div>
           </div>
-          <div id="ai-debt-insights-list" class="space-y-2"></div>
-        </div>
+        </section>
 
-        <!-- Unified Ledger -->
-        <div class="bg-white rounded-3xl border border-slate-200/80 p-4 shadow-sm space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <h2 class="text-sm font-bold text-slate-900">Ledger</h2>
-              <p class="text-[11px] text-slate-500">All income &amp; expense entries with running balance</p>
+        <!-- SLIDE 4: SPENDING BY CATEGORY PIE CHART (Full Screen) -->
+        <section class="dash-slide" data-slide-idx="3">
+          <div class="dash-slide-card bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-3 shrink-0">
+              <div>
+                <h2 class="text-lg font-extrabold text-slate-900">Spending by Category</h2>
+                <p class="text-xs text-slate-500">Highlights where most money goes</p>
+              </div>
+              <span id="dash-top-category-badge" class="text-xs font-bold px-3 py-1 rounded-xl bg-rose-50 text-rose-700 border border-rose-200/70 shrink-0">
+                Top: —
+              </span>
             </div>
-            <select id="ledger-filter" class="px-2.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 focus:outline-none">
-              <option value="ALL">All Entries</option>
-              <option value="INCOME">Income Only</option>
-              <option value="EXPENSE">Expenses Only</option>
-            </select>
+            <div class="relative flex-1 min-h-[260px]">
+              <canvas id="chart-category-pie"></canvas>
+            </div>
+            <p id="dash-top-category-summary" class="text-xs text-slate-600 mt-4 bg-slate-50 rounded-2xl px-4 py-3 border border-slate-100 shrink-0"></p>
           </div>
-          <div id="dash-ledger-list" class="space-y-2 max-h-72 overflow-y-auto pr-0.5"></div>
-        </div>
+        </section>
+
+        <!-- SLIDE 5: SPENDING BY CARD (Full Screen) -->
+        <section class="dash-slide" data-slide-idx="4">
+          <div class="dash-slide-card bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4 shrink-0">
+              <div>
+                <h2 class="text-lg font-extrabold text-slate-900">Spending by Card</h2>
+                <p class="text-xs text-slate-500">Automatically separated from statements</p>
+              </div>
+              <button type="button" id="btn-dash-manage-cards" class="text-xs font-bold px-3 py-1.5 rounded-xl bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition">Manage</button>
+            </div>
+            <div id="dash-card-breakdown" class="flex-1 overflow-y-auto space-y-3 pr-0.5"></div>
+          </div>
+        </section>
+
+        <!-- SLIDE 6: AI BUDGETING & DEBT/SAVINGS COACH (Full Screen) -->
+        <section class="dash-slide gap-3" data-slide-idx="5">
+          <div class="flex-1 bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm flex flex-col min-h-0">
+            <div class="flex items-center justify-between mb-3 shrink-0">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h2 class="text-base font-extrabold text-slate-900">AI Budgeting Insights</h2>
+                  <p class="text-[11px] text-slate-500">Live score on how you're budgeting</p>
+                </div>
+              </div>
+              <span id="ai-budget-score-pill" class="text-xs font-extrabold px-3 py-1 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Score: --/100
+              </span>
+            </div>
+            <div id="ai-budget-insights-list" class="space-y-2 overflow-y-auto flex-1"></div>
+          </div>
+
+          <div class="flex-1 bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm flex flex-col min-h-0">
+            <div class="flex items-center justify-between mb-3 shrink-0">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                  <i data-lucide="piggy-bank" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <h2 class="text-base font-extrabold text-slate-900">AI Debt &amp; Savings Coach</h2>
+                  <p class="text-[11px] text-slate-500">Card utilization &amp; ways to save</p>
+                </div>
+              </div>
+              <span id="ai-savings-potential" class="text-xs font-bold px-2.5 py-1 rounded-xl bg-emerald-50 text-emerald-700">Save ₱0/mo</span>
+            </div>
+            <div id="ai-debt-insights-list" class="space-y-2 overflow-y-auto flex-1"></div>
+          </div>
+        </section>
+
+        <!-- SLIDE 7: UNIFIED LEDGER (Full Screen) -->
+        <section class="dash-slide" data-slide-idx="6">
+          <div class="dash-slide-card bg-white rounded-3xl border border-slate-200/80 p-5 shadow-sm">
+            <div class="flex items-center justify-between gap-2 mb-3 shrink-0">
+              <div>
+                <h2 class="text-lg font-extrabold text-slate-900">Ledger</h2>
+                <p class="text-xs text-slate-500">All income &amp; expense entries with running balance</p>
+              </div>
+              <select id="ledger-filter" class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none">
+                <option value="ALL">All Entries</option>
+                <option value="INCOME">Income Only</option>
+                <option value="EXPENSE">Expenses Only</option>
+              </select>
+            </div>
+            <div id="dash-ledger-list" class="flex-1 overflow-y-auto space-y-2.5 pr-0.5"></div>
+          </div>
+        </section>
+
       </main>
 
       <!-- ==================== TAB 2: WALLET (Income, Savings, Credit Cards) ==================== -->
@@ -1848,7 +1900,7 @@
 
       let running = 0;
       for (let day = 1; day <= daysInMonth; day++) {
-        labels.push(day % 5 === 0 || day === 1 || day === daysInMonth ? `Day ${day}` : '');
+        labels.push((day === 1 || (day % 5 === 0 && daysInMonth - day >= 3) || day === daysInMonth) ? `Day ${day}` : '');
         budgetLine.push(budget);
         const dayStr = `${prefix}-${String(day).padStart(2, '0')}`;
         const daySum = monthExps.filter(e => e.date === dayStr).reduce((s, e) => s + Number(e.amount || 0), 0);
@@ -2003,7 +2055,7 @@
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
-            legend: { position: 'right', labels: { boxWidth: 10, font: { size: 10, family: 'Inter' }, color: document.body.classList.contains('dark') ? '#cbd5e1' : '#334155' } }
+            legend: { position: 'bottom', labels: { padding: 14, boxWidth: 12, font: { size: 12, family: 'Inter', weight: '600' }, color: document.body.classList.contains('dark') ? '#cbd5e1' : '#334155' } }
           }
         }
       });
