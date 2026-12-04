@@ -52,9 +52,10 @@
       box-shadow: 0 0 40px rgba(15, 23, 42, 0.08);
     }
     @media (min-width: 768px) {
-      body { padding: 16px 0; background: linear-gradient(135deg, #e2e8f0 0%, #f1f5f9 100%); }
+      body { padding: 16px; background: linear-gradient(135deg, #e2e8f0 0%, #f1f5f9 100%); }
+      body.dark { background: #020617; }
       .app-shell {
-        max-width: 520px;
+        max-width: 720px;
         min-height: calc(100vh - 32px);
         border-radius: 28px;
         overflow: hidden;
@@ -72,10 +73,28 @@
     }
     @media (min-width: 768px) {
       .bottom-nav {
-        max-width: 520px;
+        max-width: 720px;
         bottom: 16px;
         border-bottom-left-radius: 28px;
         border-bottom-right-radius: 28px;
+      }
+    }
+    @media (min-width: 1024px) {
+      .app-shell {
+        max-width: 1240px;
+        width: 100%;
+      }
+      .bottom-nav {
+        max-width: 560px;
+        bottom: 24px;
+        border-radius: 22px;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
+      }
+      #auth-wrapper > div:first-child {
+        max-width: 440px;
+        width: 100%;
+        margin: 24px auto 0 auto;
       }
     }
     .hide-scrollbar::-webkit-scrollbar { display: none; }
@@ -116,6 +135,40 @@
     @media (min-width: 768px) {
       .dash-snap-container {
         height: calc(100vh - 166px);
+      }
+    }
+    @media (min-width: 1024px) {
+      .dash-snap-container {
+        height: auto;
+        overflow-y: visible;
+        scroll-snap-type: none;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 20px;
+        padding: 20px 24px 88px 24px;
+      }
+      .dash-slide {
+        min-height: 0;
+        height: auto;
+        scroll-snap-align: none;
+        padding: 0;
+      }
+      .dash-slide[data-slide-idx="0"],
+      .dash-slide[data-slide-idx="6"] {
+        grid-column: span 2 / span 2;
+      }
+      .dash-swipe-hint { display: none !important; }
+      #tab-wallet, #tab-expenses {
+        max-width: 960px;
+        margin: 0 auto;
+        width: 100%;
+        padding: 20px 24px 96px 24px;
+      }
+      #tab-calculator {
+        max-width: 560px;
+        margin: 0 auto;
+        width: 100%;
+        padding: 20px 24px 96px 24px;
       }
     }
     .dash-slide {
@@ -490,7 +543,7 @@
             </button>
           </div>
 
-          <div class="text-center text-[10px] font-semibold text-slate-400 flex items-center justify-center gap-1 shrink-0">
+          <div class="dash-swipe-hint text-center text-[10px] font-semibold text-slate-400 flex items-center justify-center gap-1 shrink-0">
             <i data-lucide="chevrons-down" class="w-3.5 h-3.5"></i> Swipe up for charts &amp; insights
           </div>
         </section>
@@ -1154,6 +1207,22 @@
           </div>
         </div>
 
+        <!-- Activity Log (Added / Removed / Uploaded) -->
+        <div class="pt-3 border-t border-slate-200 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+              <i data-lucide="history" class="w-3.5 h-3.5 text-indigo-600"></i> Activity Log
+            </h4>
+            <select id="settings-log-filter" class="px-2 py-1 rounded-lg bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-700 focus:outline-none">
+              <option value="ALL">All</option>
+              <option value="ADDED">Added</option>
+              <option value="REMOVED">Removed</option>
+              <option value="UPLOADED">Uploaded</option>
+            </select>
+          </div>
+          <div id="settings-activity-log" class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5"></div>
+        </div>
+
         <!-- Clear App Cache (Preserves Encrypted Local Data) -->
         <div class="pt-3 border-t border-slate-200 space-y-2.5">
           <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
@@ -1170,7 +1239,7 @@
           <h4 class="text-xs font-bold uppercase tracking-wider text-rose-600 flex items-center gap-1.5">
             <i data-lucide="alert-octagon" class="w-3.5 h-3.5"></i> Reset to Default
           </h4>
-          <p class="text-[11px] text-slate-500">Wipes out all encrypted data on this device. Enter your Master Password to confirm.</p>
+          <p class="text-[11px] text-slate-500">Clears all expenses, income, savings, and added cards without preloaded sample data, while keeping you signed in and synced with paired devices. Enter your Master Password to confirm.</p>
           <div class="flex gap-2">
             <input id="reset-default-password" type="password" placeholder="Enter Master Password"
               class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-rose-500" />
@@ -1332,6 +1401,78 @@
       return `VLT-${seg()}-${seg()}-${seg()}`;
     }
 
+    async function isPlatformBiometricSupported() {
+      try {
+        if (!window.PublicKeyCredential || !navigator.credentials) return false;
+        if (typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable !== 'function') return false;
+        return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function enrollBiometricPasskey(username) {
+      const supported = await isPlatformBiometricSupported();
+      if (!supported) {
+        throw new Error('Face ID / Touch ID / Fingerprint is not available on this device or browser.');
+      }
+      const challenge = crypto.getRandomValues(new Uint8Array(32));
+      const userId = crypto.getRandomValues(new Uint8Array(16));
+      const rpId = window.location.hostname || 'localhost';
+      const credential = await navigator.credentials.create({
+        publicKey: {
+          challenge,
+          rp: { name: 'VaultBudget', id: rpId },
+          user: {
+            id: userId,
+            name: username || 'vault_user',
+            displayName: username || 'VaultBudget User'
+          },
+          pubKeyCredParams: [
+            { alg: -7, type: 'public-key' },
+            { alg: -257, type: 'public-key' }
+          ],
+          authenticatorSelection: {
+            authenticatorAttachment: 'platform',
+            userVerification: 'required',
+            residentKey: 'preferred'
+          },
+          timeout: 60000,
+          attestation: 'none'
+        }
+      });
+      if (!credential || !credential.rawId) {
+        throw new Error('Biometric registration was not completed.');
+      }
+      return bufToB64(credential.rawId);
+    }
+
+    async function verifyBiometricPasskey(credentialIdB64) {
+      const supported = await isPlatformBiometricSupported();
+      if (!supported) {
+        throw new Error('Face ID / Touch ID / Fingerprint is not available on this device.');
+      }
+      const challenge = crypto.getRandomValues(new Uint8Array(32));
+      const rpId = window.location.hostname || 'localhost';
+      const assertion = await navigator.credentials.get({
+        publicKey: {
+          challenge,
+          rpId,
+          allowCredentials: [{
+            id: b64ToBuf(credentialIdB64),
+            type: 'public-key',
+            transports: ['internal']
+          }],
+          userVerification: 'required',
+          timeout: 60000
+        }
+      });
+      if (!assertion || !assertion.rawId) {
+        throw new Error('Biometric verification failed.');
+      }
+      return true;
+    }
+
     /* =========================================================================
        APPLICATION STATE & SAMPLE DATA
        ========================================================================= */
@@ -1401,12 +1542,30 @@
       return `${base}'s ${detectDeviceType()}`;
     }
 
+    function logActivity(action, detail) {
+      if (!appData) return;
+      if (!Array.isArray(appData.activityLog)) appData.activityLog = [];
+      appData.activityLog.unshift({
+        id: 'log_' + Date.now() + '_' + Math.floor(Math.random() * 999),
+        time: new Date().toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+        device: getDeviceLabel(),
+        action,
+        detail
+      });
+      if (appData.activityLog.length > 100) appData.activityLog = appData.activityLog.slice(0, 100);
+    }
+
     function buildSyncPayload() {
       return {
+        updatedAt: appData.updatedAt || Date.now(),
+        monthlyBudget: appData.monthlyBudget,
+        alertThresholdPct: appData.alertThresholdPct,
+        currency: appData.currency,
         expenses: appData.expenses || [],
         income: appData.income || [],
         savings: appData.savings || [],
-        cards: appData.cards || []
+        cards: appData.cards || [],
+        activityLog: appData.activityLog || []
       };
     }
 
@@ -1443,7 +1602,9 @@
         income: [],
         savings: [],
         expenses: [],
-        pairedPeers: []
+        pairedPeers: [],
+        activityLog: [],
+        updatedAt: Date.now()
       };
 
       if (!includeSamples) return base;
@@ -1535,6 +1696,7 @@
 
     async function persistVault(broadcastSync = false) {
       if (!currentVaultKey || !appData) return;
+      if (broadcastSync) appData.updatedAt = Date.now();
       const encrypted = await encryptPayload(appData, currentVaultKey);
       safeSet(STORAGE_VAULT_KEY, encrypted);
       if (broadcastSync && appData.pairedPeers && appData.pairedPeers.length > 0) {
@@ -2492,11 +2654,10 @@
         pendingPairPeer = null;
         document.getElementById('sync-verify-box').classList.add('hidden');
         document.getElementById('sync-verify-status').classList.add('hidden');
-        await mergeSyncedPayload(msg.payload, msg.fromName);
-        await persistVault(true);
-        renderAll();
+        // Connecting device adopts (follows) the exact data stored on the device it connected to
+        await mergeSyncedPayload(msg.payload, msg.fromName, true);
         renderSyncPeers();
-        showToast(`Connected & paired with ${msg.fromName}! Auto-sync is active.`, 'success');
+        showToast(`Connected! Synced data from ${msg.fromName}.`, 'success');
       } else if (msg.type === 'PAIR_REJECTED') {
         const st = document.getElementById('sync-verify-status');
         if (st) {
@@ -2510,6 +2671,17 @@
         showToast(`${msg.fromName} declined the sync request`, 'warning');
       } else if (msg.type === 'AUTO_SYNC_DATA' && appData.pairedPeers.some(p => p.id === msg.fromId)) {
         await mergeSyncedPayload(msg.payload, msg.fromName);
+      } else if (msg.type === 'SYNC_RESET_VAULT' && appData.pairedPeers.some(p => p.id === msg.fromId)) {
+        const clean = buildDefaultData(false);
+        appData.cards = clean.cards;
+        appData.income = [];
+        appData.savings = [];
+        appData.expenses = [];
+        appData.monthlyBudget = clean.monthlyBudget;
+        await persistVault(false);
+        renderAll();
+        checkBudgetAlert(false);
+        showToast(`Reset to default synced from ${msg.fromName}`, 'info');
       }
     }
 
@@ -2580,26 +2752,27 @@
       renderSyncPeers();
     }
 
-    async function mergeSyncedPayload(payload, fromName) {
+    async function mergeSyncedPayload(payload, fromName, forceReplace = false) {
       if (!payload) return;
-      let added = 0;
-      (payload.cards || []).forEach(c => {
-        if (!appData.cards.some(x => x.id === c.id)) { appData.cards.push(c); added++; }
-      });
-      (payload.expenses || []).forEach(e => {
-        if (!appData.expenses.some(x => x.id === e.id)) { appData.expenses.push(e); added++; }
-      });
-      (payload.income || []).forEach(i => {
-        if (!appData.income.some(x => x.id === i.id)) { appData.income.push(i); added++; }
-      });
-      (payload.savings || []).forEach(s => {
-        if (!appData.savings.some(x => x.id === s.id)) { appData.savings.push(s); added++; }
-      });
-      if (added > 0) {
-        await persistVault(false);
-        renderAll();
-        checkBudgetAlert(true);
-        showToast(`Auto-synced ${added} new entries from ${fromName}`, 'success');
+      const incomingTs = Number(payload.updatedAt || Date.now());
+      const localTs = Number(appData.updatedAt || 0);
+      if (!forceReplace && incomingTs <= localTs) return;
+
+      appData.cards = Array.isArray(payload.cards) ? payload.cards : appData.cards;
+      appData.expenses = Array.isArray(payload.expenses) ? payload.expenses : [];
+      appData.income = Array.isArray(payload.income) ? payload.income : [];
+      appData.savings = Array.isArray(payload.savings) ? payload.savings : [];
+      if (typeof payload.monthlyBudget === 'number') appData.monthlyBudget = payload.monthlyBudget;
+      if (typeof payload.alertThresholdPct === 'number') appData.alertThresholdPct = payload.alertThresholdPct;
+      if (payload.currency) appData.currency = payload.currency;
+      if (Array.isArray(payload.activityLog)) appData.activityLog = payload.activityLog;
+      appData.updatedAt = incomingTs;
+
+      await persistVault(false);
+      renderAll();
+      checkBudgetAlert(false);
+      if (!forceReplace) {
+        showToast(`Synced changes from ${fromName}`, 'info');
       }
     }
 
@@ -2659,18 +2832,31 @@
         safeRemove(STORAGE_VAULT_KEY);
 
         const vaultMasterKey = generateBackupKey() + '-' + Date.now();
+        let realBioCredId = null;
+        let finalBioEnabled = false;
+        if (biometricsEnabled) {
+          try {
+            realBioCredId = await enrollBiometricPasskey(username);
+            finalBioEnabled = true;
+          } catch (bioErr) {
+            finalBioEnabled = false;
+            showToast('Face ID / Fingerprint not enrolled now — you can enable it later in Settings.', 'warning');
+          }
+        }
+
         const meta = {
           username,
-          biometricsEnabled,
+          biometricsEnabled: finalBioEnabled,
+          biometricCredentialId: realBioCredId,
           passwordHash: await sha256Hex(password),
           pinHash: await sha256Hex(pin),
           backupKeyHash: await sha256Hex(backupKey.toUpperCase()),
           backupKeyPreview: backupKey.slice(0, 8) + '••••',
-          // Store encrypted vaultMasterKey wrapped with password, pin, backupKey, and local biometric token
+          // Store encrypted vaultMasterKey wrapped with password, pin, backupKey, and verified biometric credential ID
           wrappedByPassword: await encryptPayload({ k: vaultMasterKey }, password),
           wrappedByPin: await encryptPayload({ k: vaultMasterKey }, pin),
           wrappedByBackup: await encryptPayload({ k: vaultMasterKey }, backupKey.toUpperCase()),
-          wrappedByBio: biometricsEnabled ? await encryptPayload({ k: vaultMasterKey }, 'LOCAL_BIOMETRIC_PASSKEY') : null
+          wrappedByBio: (finalBioEnabled && realBioCredId) ? await encryptPayload({ k: vaultMasterKey }, realBioCredId) : null
         };
 
         currentMeta = meta;
@@ -2711,31 +2897,33 @@
         }
       });
 
-      // Biometric Login
-      document.getElementById('btn-biometric-login').addEventListener('click', () => {
+      // Biometric Login (Real WebAuthn Face ID / Touch ID / Fingerprint)
+      document.getElementById('btn-biometric-login').addEventListener('click', async () => {
         if (!currentMeta || !currentMeta.biometricsEnabled || !currentMeta.wrappedByBio) {
           showToast('Biometrics is disabled in Vault Settings', 'warning');
+          return;
+        }
+        if (!currentMeta.biometricCredentialId) {
+          showToast('Sign in with your password once, then re-enable Biometrics in Settings to enroll Face ID / Fingerprint.', 'warning');
           return;
         }
         const modal = document.getElementById('modal-biometric');
         const status = document.getElementById('biometric-status-text');
         modal.classList.remove('hidden');
-        status.textContent = 'Scanning fingerprint / Face ID...';
-        clearTimeout(biometricTimer);
-        biometricTimer = setTimeout(async () => {
-          try {
-            const unwrapped = await decryptPayload(currentMeta.wrappedByBio, 'LOCAL_BIOMETRIC_PASSKEY');
-            currentVaultKey = unwrapped.k;
-            const vaultStr = safeGet(STORAGE_VAULT_KEY);
-            appData = vaultStr ? await decryptPayload(vaultStr, currentVaultKey) : buildDefaultData(false);
-            modal.classList.add('hidden');
-            showToast('Biometric unlock successful', 'success');
-            enterMainApp();
-          } catch (err) {
-            modal.classList.add('hidden');
-            showToast('Biometric verification failed', 'error');
-          }
-        }, 900);
+        status.textContent = 'Waiting for Face ID / Touch ID / Fingerprint...';
+        try {
+          await verifyBiometricPasskey(currentMeta.biometricCredentialId);
+          const unwrapped = await decryptPayload(currentMeta.wrappedByBio, currentMeta.biometricCredentialId);
+          currentVaultKey = unwrapped.k;
+          const vaultStr = safeGet(STORAGE_VAULT_KEY);
+          appData = vaultStr ? await decryptPayload(vaultStr, currentVaultKey) : buildDefaultData(false);
+          modal.classList.add('hidden');
+          showToast('Biometric unlock verified!', 'success');
+          enterMainApp();
+        } catch (err) {
+          modal.classList.add('hidden');
+          showToast('Face ID / Fingerprint verification cancelled or unavailable.', 'error');
+        }
       });
 
       document.getElementById('btn-cancel-biometric').addEventListener('click', () => {
@@ -2859,6 +3047,7 @@
           date: document.getElementById('inc-date').value || todayISO()
         };
         appData.income.push(entry);
+        logActivity('ADDED', `Income: ${entry.source} (+${fmtMoney(entry.amount)})`);
         await persistVault(true);
         e.target.reset();
         document.getElementById('inc-date').value = todayISO();
@@ -2869,12 +3058,14 @@
       // Add Savings
       document.getElementById('savings-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        appData.savings.push({
+        const savObj = {
           id: 'sav_' + Date.now(),
           name: document.getElementById('sav-name').value.trim(),
           current: parseFloat(document.getElementById('sav-current').value) || 0,
           target: parseFloat(document.getElementById('sav-target').value) || 1000
-        });
+        };
+        appData.savings.push(savObj);
+        logActivity('ADDED', `Savings goal: ${savObj.name} (${fmtMoney(savObj.current)})`);
         await persistVault(true);
         e.target.reset();
         renderAll();
@@ -2884,13 +3075,15 @@
       // Add Credit Card
       document.getElementById('card-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        appData.cards.push({
+        const cardObj = {
           id: 'card_' + Date.now(),
           name: document.getElementById('card-name').value.trim(),
           last4: document.getElementById('card-last4').value.trim(),
           limit: parseFloat(document.getElementById('card-limit').value) || 0,
           color: document.getElementById('card-color').value
-        });
+        };
+        appData.cards.push(cardObj);
+        logActivity('ADDED', `Card: ${cardObj.name} (•••• ${cardObj.last4})`);
         await persistVault(true);
         e.target.reset();
         renderAll();
@@ -2901,23 +3094,29 @@
       document.getElementById('tab-wallet').addEventListener('click', async (e) => {
         const delInc = e.target.closest('[data-del-income]');
         if (delInc) {
+          const target = appData.income.find(i => i.id === delInc.dataset.delIncome);
           appData.income = appData.income.filter(i => i.id !== delInc.dataset.delIncome);
+          if (target) logActivity('REMOVED', `Income: ${target.source} (${fmtMoney(target.amount)})`);
           await persistVault(true); renderAll(); showToast('Income deleted', 'info'); return;
         }
         const addSav = e.target.closest('[data-add-sav]');
         if (addSav) {
           const g = appData.savings.find(s => s.id === addSav.dataset.addSav);
-          if (g) { g.current = Number(g.current || 0) + 1000; await persistVault(true); renderAll(); showToast(`Added ${fmtMoney(1000)} to ${g.name}`, 'success'); }
+          if (g) { g.current = Number(g.current || 0) + 1000; logActivity('ADDED', `Deposited ${fmtMoney(1000)} to ${g.name}`); await persistVault(true); renderAll(); showToast(`Added ${fmtMoney(1000)} to ${g.name}`, 'success'); }
           return;
         }
         const delSav = e.target.closest('[data-del-sav]');
         if (delSav) {
+          const target = appData.savings.find(s => s.id === delSav.dataset.delSav);
           appData.savings = appData.savings.filter(s => s.id !== delSav.dataset.delSav);
+          if (target) logActivity('REMOVED', `Savings goal: ${target.name}`);
           await persistVault(true); renderAll(); showToast('Savings goal removed', 'info'); return;
         }
         const delCard = e.target.closest('[data-del-card]');
         if (delCard) {
+          const target = appData.cards.find(c => c.id === delCard.dataset.delCard);
           appData.cards = appData.cards.filter(c => c.id !== delCard.dataset.delCard);
+          if (target) logActivity('REMOVED', `Card: ${target.name}`);
           await persistVault(true); renderAll(); showToast('Card removed', 'info'); return;
         }
       });
@@ -2971,6 +3170,8 @@
             date: p.date
           });
         });
+        const totalImported = pendingParsedEntries.reduce((s, p) => s + Number(p.amount || 0), 0);
+        logActivity('UPLOADED', `Statement import: ${count} entries (${fmtMoney(totalImported)})`);
         pendingParsedEntries = [];
         document.getElementById('statement-scanner-box').classList.add('hidden');
         await persistVault(true);
@@ -2982,14 +3183,16 @@
       // Manual Expense Form
       document.getElementById('expense-form').addEventListener('submit', async (e) => {
         e.preventDefault();
-        appData.expenses.push({
+        const expObj = {
           id: 'exp_' + Date.now(),
           merchant: document.getElementById('exp-merchant').value.trim(),
           amount: parseFloat(document.getElementById('exp-amount').value) || 0,
           category: document.getElementById('exp-category').value,
           cardId: document.getElementById('exp-card').value,
           date: document.getElementById('exp-date').value || todayISO()
-        });
+        };
+        appData.expenses.push(expObj);
+        logActivity('ADDED', `Expense: ${expObj.merchant} (${fmtMoney(expObj.amount)} • ${expObj.category})`);
         await persistVault(true);
         e.target.reset();
         document.getElementById('exp-date').value = todayISO();
@@ -3011,7 +3214,9 @@
         }
         const delExp = e.target.closest('[data-del-exp]');
         if (delExp) {
+          const target = appData.expenses.find(x => x.id === delExp.dataset.delExp);
           appData.expenses = appData.expenses.filter(x => x.id !== delExp.dataset.delExp);
+          if (target) logActivity('REMOVED', `Expense: ${target.merchant} (${fmtMoney(target.amount)})`);
           await persistVault(true);
           renderAll();
           checkBudgetAlert(false);
@@ -3142,8 +3347,30 @@
         appData.currency = document.getElementById('set-currency').value;
         const bioOn = document.getElementById('set-bio-toggle').checked;
         if (currentMeta) {
-          currentMeta.biometricsEnabled = bioOn;
-          currentMeta.wrappedByBio = bioOn ? await encryptPayload({ k: currentVaultKey }, 'LOCAL_BIOMETRIC_PASSKEY') : null;
+          if (bioOn) {
+            if (!currentMeta.biometricCredentialId) {
+              try {
+                const newCredId = await enrollBiometricPasskey(currentMeta.username);
+                currentMeta.biometricCredentialId = newCredId;
+                currentMeta.biometricsEnabled = true;
+                currentMeta.wrappedByBio = await encryptPayload({ k: currentVaultKey }, newCredId);
+                showToast('Face ID / Fingerprint enrolled!', 'success');
+              } catch (bioErr) {
+                currentMeta.biometricsEnabled = false;
+                currentMeta.biometricCredentialId = null;
+                currentMeta.wrappedByBio = null;
+                document.getElementById('set-bio-toggle').checked = false;
+                showToast('Could not enroll Face ID / Fingerprint on this device.', 'error');
+              }
+            } else {
+              currentMeta.biometricsEnabled = true;
+              currentMeta.wrappedByBio = await encryptPayload({ k: currentVaultKey }, currentMeta.biometricCredentialId);
+            }
+          } else {
+            currentMeta.biometricsEnabled = false;
+            currentMeta.biometricCredentialId = null;
+            currentMeta.wrappedByBio = null;
+          }
           safeSet(STORAGE_META_KEY, JSON.stringify(currentMeta));
         }
         await persistVault(true);
@@ -3171,6 +3398,9 @@
       // Ledger Filter
       document.getElementById('ledger-filter').addEventListener('change', renderLedger);
 
+      // Settings Activity Log Filter
+      document.getElementById('settings-log-filter').addEventListener('change', renderActivityLog);
+
       // Settings: Save Profile
       document.getElementById('btn-save-profile').addEventListener('click', async () => {
         const pname = document.getElementById('set-profile-name').value.trim();
@@ -3194,7 +3424,9 @@
         if (!input || !input.value.trim()) return;
         const card = appData.cards.find(c => c.id === cid);
         if (card) {
+          const oldName = card.name;
           card.name = input.value.trim();
+          logActivity('ADDED', `Renamed account: ${oldName} → ${card.name}`);
           await persistVault(true);
           renderAll();
           showToast(`Account renamed to "${card.name}"`, 'success');
@@ -3263,7 +3495,7 @@
         }, 700);
       });
 
-      // Settings: Reset to Default (Verify Master Password First)
+      // Settings: Reset to Default (Verify Master Password First — stays signed in, clears all data without samples, preserves & syncs paired devices)
       document.getElementById('btn-reset-default-confirm').addEventListener('click', async () => {
         const pwd = document.getElementById('reset-default-password').value;
         const errEl = document.getElementById('reset-default-error');
@@ -3279,16 +3511,40 @@
           return;
         }
         errEl.classList.add('hidden');
-        safeRemove(STORAGE_META_KEY);
-        safeRemove(STORAGE_VAULT_KEY);
-        currentMeta = null;
-        currentVaultKey = null;
-        appData = null;
-        applyDarkMode(false);
+        const preservedPeers = Array.isArray(appData && appData.pairedPeers) ? [...appData.pairedPeers] : [];
+        const preservedCurrency = (appData && appData.currency) || '₱';
+        const preservedDark = Boolean(appData && appData.darkMode);
+        const preservedProfileName = (appData && appData.profileName) || '';
+        const preservedProfileMode = (appData && appData.profileMode) || 'Personal';
+
+        const fresh = buildDefaultData(false);
+        fresh.pairedPeers = preservedPeers;
+        fresh.currency = preservedCurrency;
+        fresh.darkMode = preservedDark;
+        fresh.profileName = preservedProfileName;
+        fresh.profileMode = preservedProfileMode;
+        appData = fresh;
+        logActivity('REMOVED', 'Reset to default (all entries cleared)');
+
+        await persistVault(false);
+        if (preservedPeers.length > 0) {
+          publishSyncMessage({
+            type: 'SYNC_RESET_VAULT',
+            fromId: deviceId,
+            fromName: getDeviceLabel()
+          });
+        }
         document.getElementById('modal-settings').classList.add('hidden');
         document.getElementById('reset-default-password').value = '';
-        showToast('App reset to default. All local data wiped.', 'info');
-        showAuthView('view-signup');
+        renderAll();
+        checkBudgetAlert(false);
+        switchTab('dashboard');
+        showToast(
+          preservedPeers.length > 0
+            ? 'Reset to default complete & synced to paired devices!'
+            : 'Reset to default complete! All entries cleared.',
+          'success'
+        );
       });
 
       // Generic Close Modal Buttons
@@ -3319,6 +3575,35 @@
       lucide.createIcons();
     }
 
+    function renderActivityLog() {
+      const list = document.getElementById('settings-activity-log');
+      if (!list || !appData) return;
+      const filterEl = document.getElementById('settings-log-filter');
+      const filter = filterEl ? filterEl.value : 'ALL';
+      const logs = (appData.activityLog || []).filter(item => filter === 'ALL' || item.action === filter);
+      if (logs.length === 0) {
+        list.innerHTML = '<p class="text-[11px] text-slate-400 text-center py-3 bg-slate-50 rounded-xl border border-slate-100">No activity recorded yet.</p>';
+        return;
+      }
+      const badgeStyles = {
+        ADDED: 'bg-emerald-100 text-emerald-700',
+        REMOVED: 'bg-rose-100 text-rose-700',
+        UPLOADED: 'bg-indigo-100 text-indigo-700'
+      };
+      list.innerHTML = logs.map(item => `
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100 flex items-start justify-between gap-2">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-bold uppercase ${badgeStyles[item.action] || 'bg-slate-200 text-slate-700'}">${item.action}</span>
+              <span class="text-[10px] text-slate-400 truncate">${item.device || 'Device'}</span>
+            </div>
+            <p class="text-[11px] font-semibold text-slate-700 mt-1 break-words">${item.detail}</p>
+          </div>
+          <span class="text-[9px] font-mono text-slate-400 shrink-0">${item.time}</span>
+        </div>
+      `).join('');
+    }
+
     function openSettingsModal() {
       document.getElementById('set-budget').value = appData.monthlyBudget;
       document.getElementById('set-alert-pct').value = appData.alertThresholdPct;
@@ -3338,6 +3623,7 @@
       document.getElementById('settings-backup-badge').textContent = currentMeta ? `Key: ${currentMeta.backupKeyPreview}` : '';
       const rawCipher = safeGet(STORAGE_VAULT_KEY) || '';
       document.getElementById('settings-cipher-preview').textContent = rawCipher.slice(0, 260) + (rawCipher.length > 260 ? '...' : '');
+      renderActivityLog();
       document.getElementById('modal-settings').classList.remove('hidden');
       lucide.createIcons();
     }
