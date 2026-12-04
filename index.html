@@ -1282,6 +1282,27 @@
       </div>
     </div>
 
+    <!-- ==================== MODAL: CONFIRM ITEM DELETE ==================== -->
+    <div id="modal-confirm-delete" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
+      <div class="bg-white w-full max-w-[360px] rounded-3xl p-5 shadow-2xl space-y-4 animate-slide-up">
+        <div class="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirm-delete-title" class="text-base font-bold text-slate-900">Delete Item?</h3>
+          <p id="confirm-delete-desc" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button type="button" id="btn-cancel-delete" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs transition">
+            Cancel
+          </button>
+          <button type="button" id="btn-confirm-delete-go" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition">
+            Delete
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- ==================== MODAL: CONFIRM WIPE & NEW ACCOUNT ==================== -->
     <div id="modal-confirm-wipe" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm hidden flex items-center justify-center p-4">
       <div class="bg-white w-full max-w-[360px] rounded-3xl p-5 shadow-2xl space-y-4 animate-slide-up">
@@ -1513,6 +1534,15 @@
     let pendingPairPeer = null;
     let currentGeneratedCode = '';
     let biometricTimer = null;
+    let pendingDeleteCallback = null;
+
+    function openConfirmDelete(title, desc, onConfirm) {
+      pendingDeleteCallback = onConfirm;
+      document.getElementById('confirm-delete-title').textContent = title;
+      document.getElementById('confirm-delete-desc').textContent = desc;
+      document.getElementById('modal-confirm-delete').classList.remove('hidden');
+      lucide.createIcons();
+    }
 
     // Real Same-Wi-Fi Sync (MQTT over WSS + BroadcastChannel fallback)
     const STORAGE_DEVICE_ID_KEY = 'vaultbudget_device_id_v1';
@@ -3094,10 +3124,19 @@
       document.getElementById('tab-wallet').addEventListener('click', async (e) => {
         const delInc = e.target.closest('[data-del-income]');
         if (delInc) {
-          const target = appData.income.find(i => i.id === delInc.dataset.delIncome);
-          appData.income = appData.income.filter(i => i.id !== delInc.dataset.delIncome);
-          if (target) logActivity('REMOVED', `Income: ${target.source} (${fmtMoney(target.amount)})`);
-          await persistVault(true); renderAll(); showToast('Income deleted', 'info'); return;
+          const id = delInc.dataset.delIncome;
+          const target = appData.income.find(i => i.id === id);
+          if (!target) return;
+          openConfirmDelete(
+            'Delete Income Entry?',
+            `Remove "${target.source}" (${fmtMoney(target.amount)})? This will also remove it on any connected devices.`,
+            async () => {
+              appData.income = appData.income.filter(i => i.id !== id);
+              logActivity('REMOVED', `Income: ${target.source} (${fmtMoney(target.amount)})`);
+              await persistVault(true); renderAll(); showToast('Income deleted', 'info');
+            }
+          );
+          return;
         }
         const addSav = e.target.closest('[data-add-sav]');
         if (addSav) {
@@ -3107,17 +3146,35 @@
         }
         const delSav = e.target.closest('[data-del-sav]');
         if (delSav) {
-          const target = appData.savings.find(s => s.id === delSav.dataset.delSav);
-          appData.savings = appData.savings.filter(s => s.id !== delSav.dataset.delSav);
-          if (target) logActivity('REMOVED', `Savings goal: ${target.name}`);
-          await persistVault(true); renderAll(); showToast('Savings goal removed', 'info'); return;
+          const id = delSav.dataset.delSav;
+          const target = appData.savings.find(s => s.id === id);
+          if (!target) return;
+          openConfirmDelete(
+            'Delete Savings Goal?',
+            `Remove savings goal "${target.name}" (${fmtMoney(target.current)} saved)? This will also reflect on connected devices.`,
+            async () => {
+              appData.savings = appData.savings.filter(s => s.id !== id);
+              logActivity('REMOVED', `Savings goal: ${target.name}`);
+              await persistVault(true); renderAll(); showToast('Savings goal removed', 'info');
+            }
+          );
+          return;
         }
         const delCard = e.target.closest('[data-del-card]');
         if (delCard) {
-          const target = appData.cards.find(c => c.id === delCard.dataset.delCard);
-          appData.cards = appData.cards.filter(c => c.id !== delCard.dataset.delCard);
-          if (target) logActivity('REMOVED', `Card: ${target.name}`);
-          await persistVault(true); renderAll(); showToast('Card removed', 'info'); return;
+          const id = delCard.dataset.delCard;
+          const target = appData.cards.find(c => c.id === id);
+          if (!target) return;
+          openConfirmDelete(
+            'Delete Card?',
+            `Remove card "${target.name}" (•••• ${target.last4})? This will also reflect on connected devices.`,
+            async () => {
+              appData.cards = appData.cards.filter(c => c.id !== id);
+              logActivity('REMOVED', `Card: ${target.name}`);
+              await persistVault(true); renderAll(); showToast('Card removed', 'info');
+            }
+          );
+          return;
         }
       });
 
@@ -3214,13 +3271,21 @@
         }
         const delExp = e.target.closest('[data-del-exp]');
         if (delExp) {
-          const target = appData.expenses.find(x => x.id === delExp.dataset.delExp);
-          appData.expenses = appData.expenses.filter(x => x.id !== delExp.dataset.delExp);
-          if (target) logActivity('REMOVED', `Expense: ${target.merchant} (${fmtMoney(target.amount)})`);
-          await persistVault(true);
-          renderAll();
-          checkBudgetAlert(false);
-          showToast('Expense deleted', 'info');
+          const id = delExp.dataset.delExp;
+          const target = appData.expenses.find(x => x.id === id);
+          if (!target) return;
+          openConfirmDelete(
+            'Delete Expense?',
+            `Remove "${target.merchant}" (${fmtMoney(target.amount)} • ${target.category})? This will also remove it on any connected devices.`,
+            async () => {
+              appData.expenses = appData.expenses.filter(x => x.id !== id);
+              logActivity('REMOVED', `Expense: ${target.merchant} (${fmtMoney(target.amount)})`);
+              await persistVault(true);
+              renderAll();
+              checkBudgetAlert(false);
+              showToast('Expense deleted', 'info');
+            }
+          );
         }
       });
 
@@ -3545,6 +3610,18 @@
             : 'Reset to default complete! All entries cleared.',
           'success'
         );
+      });
+
+      // Confirm Delete Modal Buttons
+      document.getElementById('btn-cancel-delete').addEventListener('click', () => {
+        pendingDeleteCallback = null;
+        document.getElementById('modal-confirm-delete').classList.add('hidden');
+      });
+      document.getElementById('btn-confirm-delete-go').addEventListener('click', async () => {
+        const cb = pendingDeleteCallback;
+        pendingDeleteCallback = null;
+        document.getElementById('modal-confirm-delete').classList.add('hidden');
+        if (typeof cb === 'function') await cb();
       });
 
       // Generic Close Modal Buttons
