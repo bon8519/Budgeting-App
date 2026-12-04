@@ -1154,6 +1154,17 @@
           </div>
         </div>
 
+        <!-- Clear App Cache (Preserves Encrypted Local Data) -->
+        <div class="pt-3 border-t border-slate-200 space-y-2.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5 text-sky-600"></i> Clear App Cache
+          </h4>
+          <p class="text-[11px] text-slate-500">Clears cached app files, session state, and temporary buffers so you get the latest version—your encrypted vault, expenses, income, cards, and paired devices stay untouched.</p>
+          <button type="button" id="btn-clear-cache" class="w-full py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 font-semibold text-xs transition flex items-center justify-center gap-1.5">
+            <i data-lucide="eraser" class="w-3.5 h-3.5"></i> Clear Cache &amp; Refresh App
+          </button>
+        </div>
+
         <!-- Reset to Default (Requires Password First) -->
         <div class="pt-3 border-t border-slate-200 space-y-2.5">
           <h4 class="text-xs font-bold uppercase tracking-wider text-rose-600 flex items-center gap-1.5">
@@ -3218,6 +3229,38 @@
         document.open();
         document.write(htmlToLoad);
         document.close();
+      });
+
+      // Settings: Clear App Cache (Preserves Encrypted Local Data)
+      document.getElementById('btn-clear-cache').addEventListener('click', async () => {
+        try {
+          if ('caches' in window && window.caches) {
+            const keys = await window.caches.keys();
+            await Promise.all(keys.map(k => window.caches.delete(k)));
+          }
+        } catch (e) { /* noop */ }
+        try {
+          if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            await Promise.all(regs.map(r => r.unregister()));
+          }
+        } catch (e) { /* noop */ }
+        try { window.sessionStorage.clear(); } catch (e) { /* noop */ }
+        // Clear temporary runtime buffers only (never touches encrypted vault or deviceId)
+        pendingParsedEntries = [];
+        pendingUpdateHtml = null;
+        discoveredPeers = [];
+        document.getElementById('modal-settings').classList.add('hidden');
+        showToast('Cache cleared! Stored vault data is safe. Refreshing...', 'success');
+        setTimeout(() => {
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.set('v', String(Date.now()));
+            window.location.replace(url.toString());
+          } catch (e) {
+            window.location.reload();
+          }
+        }, 700);
       });
 
       // Settings: Reset to Default (Verify Master Password First)
